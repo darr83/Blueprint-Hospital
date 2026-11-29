@@ -14,9 +14,10 @@ namespace BlueprintHospital.World3D;
 /// </summary>
 public partial class Walls3D : Node3D
 {
-    public static readonly Color WallTop = new("#FFFFFF");
+    /// <summary>Dark slate wall tops, so every room is outlined clearly from above.</summary>
+    public static readonly Color WallTop = new("#4E5D6A");
     public static readonly Color WallFace = new("#F1F3F5");
-    public static readonly Color Skirting = new("#9FB0BE");
+    public static readonly Color Skirting = new("#5E6E7B");
     public static readonly Color FrameFace = new("#A9B7C3");
     public static readonly Color FrameTop = new("#C7D2DB");
     private static readonly Color LeafFace = new("#E7D9BF");
@@ -94,7 +95,7 @@ public partial class Walls3D : Node3D
         var world = _view.World;
         var h = Height;
         const float t = (float)WorldLayer.WallThickness;
-        var skirt = Kit3D.H(4);
+        var skirt = Kit3D.H(6);
 
         var walls = new MeshBatch { Kind = SurfaceKind.Paint };
         var points = new HashSet<(int X, int Y)>();

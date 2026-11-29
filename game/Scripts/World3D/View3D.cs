@@ -377,7 +377,8 @@ public partial class View3D : Node3D
     private static readonly Color NightSun = new("#8FA6D8");
     private static readonly Color DayAmbient = new("#DCE6F0");
     private static readonly Color NightAmbient = new("#B8C4E0");
-    private static readonly Color DayGround = new(0.16f, 0.19f, 0.17f);
+    /// <summary>Beyond the edge of the site the land carries on as open green, not a dark void.</summary>
+    private static readonly Color DayGround = new("#5F8A4E");
     private static readonly Color NightGround = new(0.06f, 0.08f, 0.12f);
     private static readonly Color SnowGround = new(0.55f, 0.58f, 0.62f);
     private static readonly Color OvercastSun = new("#D9DEE4");
@@ -407,7 +408,15 @@ public partial class View3D : Node3D
         var env = _environment.Environment;
         env.AmbientLightColor = NightAmbient.Lerp(DayAmbient, day).Lerp(OvercastAmbient, cloud * 0.5f);
         env.AmbientLightEnergy = (Mathf.Lerp(0.38f, 0.5f, day) + (cloud * 0.06f * day)) * 1.35f;
-        env.BackgroundColor = NightGround.Lerp(WeatherLook.Snow > 0 ? DayGround.Lerp(SnowGround, WeatherLook.Snow) : DayGround, day);
+        var beyond = WeatherLook.Grass(DayGround);
+        if (IsoDraw.ViewFloor > 0)
+        {
+            // Upstairs the grounds fade under a pale wash; the land beyond fades with them.
+            var wash = SiteRenderer.UpperFloorGround;
+            beyond = beyond.Lerp(new Color(wash.R, wash.G, wash.B), wash.A);
+        }
+
+        env.BackgroundColor = NightGround.Lerp(WeatherLook.Snow > 0 ? beyond.Lerp(SnowGround, WeatherLook.Snow) : beyond, day);
     }
 
     /// <summary>The view's quarter turn about the middle of the site, as a 3D transform of grid space.</summary>
