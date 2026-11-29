@@ -30,7 +30,8 @@ public partial class GroundLayer : Node2D
     private static readonly Color Marking = C("#F4F4EE");
     private static readonly Color Yellow = C("#F5C518");
     private static Color BayTar => WeatherLook.Hard(C("#7A4A45"), road: true);
-    private static readonly Color Slab = C("#EDE9DF");
+    /// <summary>Bare screed where nothing is built yet, so laid floors stand out from it.</summary>
+    private static readonly Color Slab = C("#C6C8C5");
 
     private HospitalSimulation _sim = null!;
 
@@ -84,6 +85,15 @@ public partial class GroundLayer : Node2D
                 var y = (Hash(i, 2, 5) * (site.Length + 40)) - 20;
                 var r = 1.5 + (Hash(i, 3, 5) * 4);
                 p.Ellipse(x, y, r, r * (0.5 + (Hash(i, 4, 5) * 0.4)), new Color(i % 2 == 0 ? GrassDark : GrassLight, 0.5f), null, 0, Hash(i, 5, 5) * 3);
+            }
+        }
+
+        if (Detailed)
+        {
+            // Mown stripes, three tiles wide.
+            for (var x = -margin; x < site.Width + margin; x += 6)
+            {
+                p.Rect(x, -margin, 3, site.Length + (2 * margin), new Color(GrassLight, 0.22f));
             }
         }
 
@@ -156,15 +166,16 @@ public partial class GroundLayer : Node2D
                 continue;
             }
 
-            for (var y = area.Y; y < area.Bottom; y += 2)
+            // A joint in the screed every four tiles.
+            var joint = Pen.Dark(Slab, 0.07f);
+            for (var y = area.Y - (area.Y % 4) + 4; y < area.Bottom; y += 4)
             {
-                for (var x = area.X; x < area.Right; x += 2)
-                {
-                    if (((x + y) / 2) % 2 == 0)
-                    {
-                        p.Rect(x, y, Math.Min(2, area.Right - x), Math.Min(2, area.Bottom - y), new Color(1, 1, 1, 0.32f));
-                    }
-                }
+                p.Line(area.X, y, area.Right, y, joint, 0.05);
+            }
+
+            for (var x = area.X - (area.X % 4) + 4; x < area.Right; x += 4)
+            {
+                p.Line(x, area.Y, x, area.Bottom, joint, 0.05);
             }
         }
 

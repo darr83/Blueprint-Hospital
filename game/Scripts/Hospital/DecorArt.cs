@@ -170,9 +170,10 @@ public static class DecorArt
             {
                 var terrazzo = finish == FloorFinish.Terrazzo;
                 var size = (map(1, 0) - map(0, 0)).Length() / 45f;
-                var count = (int)(w * l * (terrazzo ? 14 : 22));
+                var count = (int)(w * l * (terrazzo ? 9 : 22));
                 var flecks = terrazzo
-                    ? new[] { colour.Darkened(0.45f), colour.Lightened(0.5f), colour.Darkened(0.25f), new Color("#C9A27E") }
+                    // Quiet chips close to the floor's own colour, so the finish reads as stone, not confetti.
+                    ? new[] { colour.Darkened(0.16f), colour.Lightened(0.5f), colour.Darkened(0.09f), colour.Lerp(new Color("#C9A27E"), 0.3f) }
                     : new[] { colour.Darkened(0.35f), colour.Lightened(0.45f), colour.Darkened(0.2f) };
                 // Thousands of flecks in a big room: drawn as small hexagons in one batch, not a
                 // separately drawn circle each, so the floor costs little to draw every frame.

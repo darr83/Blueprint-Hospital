@@ -237,8 +237,70 @@ public partial class Outside3D : Node3D
         var plinthH = cutaway ? h * 0.4f : 0.26f;
         var bandH = cutaway ? 0f : 0.2f;
 
+        var modern = !cutaway && !brick;
+        void ModernPanel(double x, double y, bool horizontal, int outward, int index)
+        {
+            // Along the tile from a0 to a1, standing "proud" of the wall's outer face, pushed "push" further out.
+            (double X, double Y, double W, double L) Part(float proud, double a0, double a1, float push = 0f) => horizontal
+                ? (x + a0, y + (outward * ((t / 2) + push)) + (outward < 0 ? -proud : 0), a1 - a0, proud)
+                : (x + (outward * ((t / 2) + push)) + (outward < 0 ? -proud : 0), y + a0, proud, a1 - a0);
+            void Put((double X, double Y, double W, double L) p, float from, float to, Color c) => m.Block(p.X, p.Y, p.W, p.L, to - from, c, from);
+
+            const double g = 0.2; // overlap at the ends, so corners close
+            var top = Walls3D.FullHeight;
+            var slot = ((index % 6) + 6) % 6;
+            var window = slot is 1 or 2 or 3;
+            Put(Part(skin, -g, 1 + g), 0.3f, top - 0.34f, new Color("#F3F4F1"));
+            Put(Part(skin + 0.05f, -g, 1 + g), 0, 0.3f, new Color("#4F5C68"));
+            // A deep blue fascia under a dark coping that caps the whole wall.
+            Put(Part(skin + 0.05f, -g, 1 + g), top - 0.34f, top, HospitalBlue);
+            var cap = horizontal
+                ? (x - g, y - (t / 2) - 0.16, 1 + (2 * g), t + 0.32)
+                : (x - (t / 2) - 0.16, y - g, t + 0.32, 1 + (2 * g));
+            m.Block(cap.Item1, cap.Item2, cap.Item3, cap.Item4, 0.1f, new Color("#3F4A54"), top);
+            if (slot == 5)
+            {
+                // A pier between each run of windows.
+                Put(Part(skin + 0.1f, 0.3, 0.7), 0, top - 0.34f, new Color("#DCE2E6"));
+                Put(Part(skin + 0.13f, 0.27, 0.73), 0, 0.3f, new Color("#4F5C68"));
+            }
+
+            if (window)
+            {
+                var (a0, a1) = slot == 1 ? (0.12, 1.0) : slot == 3 ? (0.0, 0.88) : (0.0, 1.0);
+                const float wb = 0.58f;
+                var wt = top - 0.46f;
+                Put(Part(skin + 0.03f, a0 - 0.06, a1 + (slot == 3 ? 0.06 : 0)), wb - 0.05f, wt + 0.05f, new Color("#3D4852"));
+                Put(Part(skin + 0.05f, a0, a1 - (slot == 3 ? 0 : 0.05)), wb, wt, WindowGlass);
+                // A lighter strip of reflected sky across the top of the glass, a transom and a sill.
+                Put(Part(skin + 0.055f, a0, a1 - (slot == 3 ? 0 : 0.05)), wt - 0.22f, wt, new Color("#B5D3E6"));
+                Put(Part(skin + 0.06f, a0 - 0.06, a1 + (slot == 3 ? 0.06 : 0)), wt - 0.26f, wt - 0.22f, new Color("#3D4852"));
+                Put(Part(skin + 0.1f, a0 - 0.1, a1 + (slot == 3 ? 0.1 : 0)), wb - 0.1f, wb - 0.04f, new Color("#E8EAE6"));
+            }
+
+            // A planted bed along the foot of the wall wherever it stands on grass or paving, clear of the doors.
+            if (WallBeds.Wanted(site, (int)x, (int)y, horizontal, outward))
+            {
+                Put(Part(0.62f, 0, 1, skin + 0.06f), 0, 0.16f, new Color("#8A8F92"));
+                Put(Part(0.52f, 0.0, 1.0, skin + 0.11f), 0.16f, 0.2f, new Color("#5A4636"));
+                for (var i = 0; i < 2; i++)
+                {
+                    var b = Part(0.5f, 0.02 + (i * 0.5), 0.48 + (i * 0.5), skin + 0.12f);
+                    var r = WallBeds.Pick((int)x, (int)y, i);
+                    var leaf = r < 0.22f ? Flowers[(int)(r * 40) % Flowers.Length] : Leaves[(int)(r * 20) % Leaves.Length].Darkened(0.04f);
+                    m.Ball(Kit3D.At(b.X + (b.W / 2), b.Y + (b.L / 2), 0.36f + (r * 0.1f)), new Vector3(0.56f, 0.42f + (r * 0.2f), 0.56f), leaf, small: true);
+                }
+            }
+        }
+
         void Panel(double x, double y, bool horizontal, int outward, int index)
         {
+            if (modern)
+            {
+                ModernPanel(x, y, horizontal, outward, index);
+                return;
+            }
+
             // A slab hugging the outer face of one wall tile; "outward" is -1 or +1 along the other axis.
             (double X, double Y, double W, double L) At(float proud, double inset, double grow) => horizontal
                 ? (x + inset - grow, y + (outward * (t / 2)) + (outward < 0 ? -proud : 0), 1 - (inset * 2) + (grow * 2), proud)
@@ -312,12 +374,7 @@ public partial class Outside3D : Node3D
         var roofH = Walls3D.FullHeight + 0.25f;
         var start = -2.0;
 
-        // Posts at the outer corners and a slim frame round the roof.
-        foreach (var along in new[] { start + 0.2, start + width - 0.2 })
-        {
-            m.Cylinder(P(along, depth - 0.2, roofH / 2), 0.09f, roofH, 0.09f, Steel);
-            m.Cylinder(P(along, depth - 0.2, 0.06f), 0.16f, 0.12f, 0.16f, DarkSteel);
-        }
+        // A slim frame round the glass roof (solid piers at the outer corners carry it and the sign).
 
         void Slab(MeshBatch batch, double along, double length, double from, double to, float bottom, float height, Color c)
         {
@@ -337,6 +394,20 @@ public partial class Outside3D : Node3D
 
         // The sign: a tall board standing on the front edge of the canopy.
         var boardH = e.IsAmbulanceEntrance ? 1.25f : 1.5f;
+        {
+            // Solid piers carry the board, so the entrance reads as a gateway, not a sign on poles.
+            foreach (var along in new[] { start - 0.25, start + width - 0.3 })
+            {
+                Slab(m, along, 0.55, depth - 0.5, depth + 0.1, 0, roofH + 0.08f + boardH + 0.07f, new Color("#F3F4F1"));
+                Slab(m, along - 0.04, 0.63, depth - 0.54, depth + 0.14, 0, 0.34f, new Color("#4F5C68"));
+                Slab(m, along - 0.04, 0.63, depth - 0.54, depth + 0.14, roofH + 0.08f + boardH + 0.07f, 0.09f, new Color("#3F4A54"));
+            }
+
+            // Glass screens down each side keep the weather off.
+            Slab(glass, start + 0.02, 0.06, 0.3, depth - 0.5, 0.2f, roofH - 0.3f, GlassRoof);
+            Slab(glass, start + width - 0.08, 0.06, 0.3, depth - 0.5, 0.2f, roofH - 0.3f, GlassRoof);
+        }
+
         Slab(m, start, width, depth - 0.1, depth + 0.08, roofH + 0.08f, boardH, colour);
         Slab(m, start - 0.05, width + 0.1, depth - 0.12, depth + 0.1, roofH + 0.08f + boardH, 0.07f, White);
         var mid = P(start + (width / 2), depth + 0.08, roofH + 0.08f + (boardH / 2));

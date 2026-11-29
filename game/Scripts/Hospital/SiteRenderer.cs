@@ -20,7 +20,7 @@ public partial class SiteRenderer : Node2D
         [TileKind.AmbulanceBay] = new Color("#62666B"),
         [TileKind.Parking] = new Color("#6D7176"),
         [TileKind.TaxiRank] = new Color("#5E6267"),
-        [TileKind.BuildingFloor] = new Color("#E7E3DA"),
+        [TileKind.BuildingFloor] = new Color("#C6C8C5"),
         [TileKind.Helipad] = new Color("#AEB2B5"),
     };
 
@@ -101,7 +101,7 @@ public partial class SiteRenderer : Node2D
     /// <summary>The grounds seen from an upper floor: washed out towards the sky.</summary>
     public static readonly Color UpperFloorGround = new(0.9f, 0.93f, 0.96f, 0.62f);
 
-    public static readonly Color UpperFloorSlab = new("#D6D3CC");
+    public static readonly Color UpperFloorSlab = new("#C6C8C5");
 
     /// <summary>The colour the ground is painted at a tile (as today's weather leaves it), with a little variation so large areas don't look flat.</summary>
     public static Color TileColour(SiteMap site, GridCoord tile)
@@ -114,6 +114,28 @@ public partial class SiteRenderer : Node2D
             _ => WeatherLook.Hard(GroundColours[kind], road: kind != TileKind.Paving),
         };
         var noise = Hash(tile) * 0.06f - 0.03f;
+        if (kind == TileKind.BuildingFloor)
+        {
+            // Bare screed where nothing is built yet, with a joint every four tiles, so laid floors stand out from it.
+            var n = (Hash(tile) * 0.02f) - 0.01f;
+            var joint = tile.X % 4 == 0 || tile.Y % 4 == 0 ? 0.985f : 1f;
+            return new Color((colour.R + n) * joint, (colour.G + n) * joint, (colour.B + n) * joint);
+        }
+
+        if (kind == TileKind.Grass)
+        {
+            // Mown stripes three tiles wide instead of a patchwork.
+            var stripe = (tile.X / 3) % 2 == 0 ? 0.018f : -0.018f;
+            var n = (Hash(tile) * 0.016f) - 0.008f;
+            return new Color(colour.R + stripe + n, colour.G + stripe + n, colour.B + stripe + n);
+        }
+
+        if (kind == TileKind.Paving)
+        {
+            var slab = ((tile.X / 2) + (tile.Y / 2)) % 2 == 0 ? 0.012f : -0.012f;
+            return new Color(colour.R + slab, colour.G + slab, colour.B + slab);
+        }
+
         return kind switch
         {
             TileKind.BuildingFloor => ((tile.X / 2) + (tile.Y / 2)) % 2 == 0 ? colour : colour.Darkened(0.035f),

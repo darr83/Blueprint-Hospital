@@ -19,8 +19,10 @@ namespace BlueprintHospital.TopDown;
 public partial class WallsLayer : Node2D
 {
     public static readonly Color WallEdge = new("#5A6877");
-    private static readonly Color InnerTop = new("#F4F6F9");
-    private static readonly Color ShellTop = new("#E6EAEF");
+    /// <summary>Dark slate wall tops, as in 3D, so every room is outlined clearly; the outer wall is capped darker still.</summary>
+    private static readonly Color InnerTop = new("#4E5D6A");
+    private static readonly Color ShellTop = new("#3F4A54");
+    private static readonly Color TopOutline = new("#2C3640");
     private static readonly Color Glass = new("#A9D8EF");
     private const double EdgeWidth = 0.045;
 
@@ -97,9 +99,14 @@ public partial class WallsLayer : Node2D
             Roof(p, space.Rect);
         }
 
+        if (IsoDraw.ViewFloor == 0)
+        {
+            Beds(p);
+        }
+
         foreach (var (x, y, w, h) in Plan.ShellRects.Concat(Plan.InnerRects))
         {
-            p.Rect(x - EdgeWidth, y - EdgeWidth, w + (2 * EdgeWidth), h + (2 * EdgeWidth), WallEdge);
+            p.Rect(x - EdgeWidth, y - EdgeWidth, w + (2 * EdgeWidth), h + (2 * EdgeWidth), TopOutline);
         }
 
         foreach (var (x, y, w, h) in Plan.InnerRects)
@@ -115,7 +122,7 @@ public partial class WallsLayer : Node2D
         // A soft highlight along one side of every inside wall.
         foreach (var (x, y, w, h) in Plan.InnerRects)
         {
-            p.Rect(x, y, w > h ? w : 0.06, w > h ? 0.06 : h, new Color(1, 1, 1, 0.7f));
+            p.Rect(x, y, w > h ? w : 0.06, w > h ? 0.06 : h, new Color(1, 1, 1, 0.14f));
         }
 
         Windows(p);
@@ -185,6 +192,36 @@ public partial class WallsLayer : Node2D
                 p.Line(x - 0.1, y, x - 0.1, y + 1, WallEdge, 0.025);
                 p.Line(x + 0.1, y, x + 0.1, y + 1, WallEdge, 0.025);
                 p.Line(x - 0.1, y + 0.5, x + 0.1, y + 0.5, WallEdge, 0.025);
+            }
+        }
+    }
+
+    private static readonly Color[] BedLeaves = { new("#4E9443"), new("#5BA24C"), new("#3F8440"), new("#6DAE52") };
+    private static readonly Color[] BedFlowers = { new("#E8536B"), new("#F2C230"), new("#F5F5F0"), new("#B56BD6") };
+
+    /// <summary>How many planted beds were drawn along the outside walls, for checks.</summary>
+    public int BedCount { get; private set; }
+
+    /// <summary>Planted beds along the foot of the outside walls (the same plan the 3D view builds, from <see cref="WallBeds"/>).</summary>
+    private void Beds(Pen p)
+    {
+        BedCount = 0;
+        const double d = WallBeds.Depth;
+        const double t = WallPlan.ShellThickness / 2;
+        foreach (var bed in WallBeds.Of(_sim.Site, _world.WallEdges))
+        {
+            BedCount++;
+            var off = bed.Outward < 0 ? -(t + d) : t;
+            var (x, y, w, h) = bed.Horizontal ? (bed.X, bed.Y + off, 1.0, d) : (bed.X + off, (double)bed.Y, d, 1.0);
+            p.Rect(x, y, w, h, new Color("#8A8F92"));
+            p.Rect(x + (bed.Horizontal ? 0 : 0.05), y + (bed.Horizontal ? 0.05 : 0), w - (bed.Horizontal ? 0 : 0.1), h - (bed.Horizontal ? 0.1 : 0), new Color("#5A4636"));
+            for (var i = 0; i < 2; i++)
+            {
+                var r = WallBeds.Pick(bed.X, bed.Y, i);
+                var leaf = r < 0.22f ? BedFlowers[(int)(r * 40) % BedFlowers.Length] : Pen.Dark(BedLeaves[(int)(r * 20) % BedLeaves.Length], 0.04f);
+                var (cx, cy) = bed.Horizontal ? (x + 0.25 + (i * 0.5), y + (h / 2)) : (x + (w / 2), y + 0.25 + (i * 0.5));
+                p.Ellipse(cx, cy, 0.25, 0.25, leaf, Pen.Dark(leaf, 0.25f), 0.03);
+                p.Ellipse(cx - 0.06, cy - 0.06, 0.1, 0.1, Pen.Light(leaf, 0.25f));
             }
         }
     }
@@ -305,6 +342,13 @@ public partial class WallsLayer : Node2D
 
         var board = len + 0.6;
         var mid = y0 + 3.05;
+
+        // The solid piers that carry the sign, at each end of it.
+        foreach (var px in new[] { (-board / 2) - 0.3, (board / 2) - 0.25 })
+        {
+            p.Round(px, y0 + 2.2, 0.55, 1.7, 0.05, new Color("#F3F4F1"), TopOutline, 0.05);
+        }
+
         if (entrance.IsAmbulanceEntrance)
         {
             const string text = "Accident & Emergency";

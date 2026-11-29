@@ -25,7 +25,7 @@ public partial class DepartmentRenderer : Node2D
         [CareSpaceKind.NursesStation] = new Color("#DDE3E8"),
         [CareSpaceKind.DoctorsOffice] = new Color("#DDE3E8"),
         [CareSpaceKind.StaffRoom] = new Color("#EADFCF"),
-        [CareSpaceKind.Corridor] = new Color("#D9DEDB"),
+        [CareSpaceKind.Corridor] = new Color("#C3CFD8"),
         [CareSpaceKind.Ward] = new Color("#DCE8F0"),
         [CareSpaceKind.XRay] = new Color("#DFE3E8"),
         [CareSpaceKind.CT] = new Color("#DFE3E8"),
@@ -66,14 +66,23 @@ public partial class DepartmentRenderer : Node2D
     /// A room's usual floor colour: by its kind, except the children's rooms, which have their own
     /// brighter colours (sunny yellow wards, mint cubicles, sky blue waiting, lavender intensive care).
     /// </summary>
-    public static Color FloorColourOf(CareSpace space) =>
-        space.Kind == CareSpaceKind.MentalHealthGarden ? KindColour(space) : KindColour(space).Lerp(CleanWhite, CleanMix);
+    public static Color FloorColourOf(CareSpace space)
+    {
+        // Corridors keep their own cool grey-blue, so the way through reads apart from the rooms off it;
+        // the garden keeps its grass.
+        if (space.Kind is CareSpaceKind.Corridor or CareSpaceKind.MentalHealthGarden)
+        {
+            return KindColour(space);
+        }
 
-    /// <summary>The clean white the floors are laid in: each room's own colour shows only as a faint tint.</summary>
+        return KindColour(space).Lerp(CleanWhite, CleanMix);
+    }
+
+    /// <summary>The clean white the floors are laid in: each room's own colour shows as a clear but gentle tint.</summary>
     private static readonly Color CleanWhite = new("#F6F8F9");
 
     /// <summary>How far each room's floor colour is taken towards <see cref="CleanWhite"/>.</summary>
-    private const float CleanMix = 0.68f;
+    private const float CleanMix = 0.38f;
 
     private static Color KindColour(CareSpace space)
     {
