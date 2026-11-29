@@ -77,7 +77,7 @@ public partial class OverlayLayer : Node2D
         Thoughts(zoom);
         foreach (var member in sim.Staff)
         {
-            if (member.Activity == StaffActivity.Working && _world.OnViewFloor(member) && (zoom >= BubbleZoom || ReferenceEquals(_world.Selected, member)))
+            if (member.Activity == StaffActivity.Working && _world.OnViewFloor(member) && (zoom >= BubbleZoom || ReferenceEquals(_world.Selected, member) || WorkingOnSelected(member)))
             {
                 StaffBubble(member);
             }
@@ -185,6 +185,10 @@ public partial class OverlayLayer : Node2D
             DrawString(_font, at + new Vector2(-3.5f, 5), "?", HorizontalAlignment.Left, -1, 13, new Color("#1D2B36"));
         }
     }
+
+    /// <summary>Whether this member of staff is busy with the patient the player has picked (the patient's own bubble stays quiet then, so this one shows).</summary>
+    private bool WorkingOnSelected(StaffMember member) =>
+        _world.Selected is Patient patient && member.CurrentTaskId is { } id && patient.BusyWithTaskId == id;
 
     private void StaffBubble(StaffMember member)
     {

@@ -33,6 +33,9 @@ public class ThoughtsTests
         var h = new SimulationHarness(61);
         var patient = h.Sim.SpawnPatient(ArrivalMethod.WalkIn, "simple_laceration");
         h.RunFor(TimeSpan.FromMinutes(2));
+
+        // While a member of staff is busy with them, the staff member's label speaks for both.
+        h.RunUntil(() => patient.BusyWithTaskId is null, TimeSpan.FromMinutes(30), "the patient to be left waiting");
         var thought = h.Sim.ThoughtOf(patient);
         Assert.NotNull(thought);
         Assert.False(string.IsNullOrWhiteSpace(thought!.Text));

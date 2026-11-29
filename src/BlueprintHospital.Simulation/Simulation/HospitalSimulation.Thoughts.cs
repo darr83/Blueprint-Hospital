@@ -231,9 +231,10 @@ public sealed partial class HospitalSimulation
             return new Thought(ThoughtKind.Wanting, "Help!");
         }
 
-        if (p.BusyWithTaskId is { } taskId && _tasks.TryGetValue(taskId, out var task))
+        if (p.BusyWithTaskId is not null)
         {
-            return new Thought(ThoughtKind.Doing, Shorten(task.Label));
+            // The member of staff doing it already carries the label ("Give codeine · 4 min"): saying it twice is clutter.
+            return null;
         }
 
         var obs = p.LatestObservations?.Obs;

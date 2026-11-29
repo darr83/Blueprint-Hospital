@@ -339,9 +339,19 @@ public sealed partial class HospitalSimulation
         patient.TreatmentPlan.Clear();
         for (var i = 0; i < diagnosed.Treatment.Count; i++)
         {
-            var step = diagnosed.Treatment[i];
-            patient.TreatmentPlan.Add(new TreatmentRecord { Step = step });
-            if (step.Type == TreatmentStepType.Medication)
+            var step = SafeStep(patient, diagnosed, diagnosed.Treatment[i]);
+            var record = new TreatmentRecord { Step = step };
+            patient.TreatmentPlan.Add(record);
+            if (step.Type == TreatmentStepType.Medication
+                && Database.Medications[step.Medication!].AllergyGroups.FirstOrDefault(g => patient.AllergyGroups.Contains(g)) is { } clash)
+            {
+                // The prescriber checks the allergy band before writing it up: no safe swap left, so it is never put on the drug chart.
+                record.Done = true;
+                record.Withheld = true;
+                record.Note = $"Not prescribed: patient allergic ({clash}).";
+                patient.Log(Now, $"{Database.Medications[step.Medication!].Name} not prescribed: {clash} allergy.", important: true);
+            }
+            else if (step.Type == TreatmentStepType.Medication)
             {
                 var med = Database.Medications[step.Medication!];
                 AddTask(TaskKind.GiveMedication, StaffRole.Nurse, patient, 5, $"Give {med.Name.ToLowerInvariant()}", i.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -357,10 +367,68 @@ public sealed partial class HospitalSimulation
             }
         }
 
-        if (patient.TreatmentPlan.Count == 0)
+        if (patient.TreatmentPlan.All(r => r.Done))
         {
+            if (patient.TreatmentPlan.Count > 0 && patient.WorkingDiagnosis?.ConditionId == patient.Condition.Id && !patient.EffectiveTreatmentGiven)
+            {
+                patient.EffectiveTreatmentGiven = true;
+                patient.Log(Now, "Responding to treatment.");
+            }
+
             BeginDisposition(patient);
         }
+    }
+
+    /// <summary>
+    /// Safer swaps for a medicine the patient is allergic to, tried in order, by drug class.
+    /// Anything not listed falls back to another medicine of the same class.
+    /// </summary>
+    private static readonly Dictionary<string, string[]> AllergySwaps = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Opioid analgesic"] = new[] { "paracetamol", "ibuprofen", "entonox" },
+        ["Analgesic"] = new[] { "ibuprofen", "codeine" },
+        ["NSAID"] = new[] { "paracetamol", "codeine" },
+        ["Non-steroidal anti-inflammatory"] = new[] { "paracetamol", "codeine", "colchicine" },
+        ["Antiplatelet"] = new[] { "clopidogrel" },
+        ["Penicillin antibiotic"] = new[] { "clarithromycin", "doxycycline" },
+        ["Cephalosporin antibiotic"] = new[] { "clarithromycin", "gentamicin" },
+    };
+
+    /// <summary>
+    /// The step as it will actually be prescribed: a medicine the patient is allergic to is swapped for a safe
+    /// alternative not already on the plan (codeine allergy gets paracetamol, ibuprofen or gas and air instead).
+    /// The step is returned unchanged when there is no clash, or no safe swap (it is then left off the chart).
+    /// </summary>
+    private TreatmentStep SafeStep(Patient patient, ConditionDefinition diagnosed, TreatmentStep step)
+    {
+        if (step.Type != TreatmentStepType.Medication || step.Medication is null
+            || !Database.Medications.TryGetValue(step.Medication, out var med)
+            || !med.AllergyGroups.Any(g => patient.AllergyGroups.Contains(g)))
+        {
+            return step;
+        }
+
+        // Not something they are already getting from this plan (no double paracetamol).
+        var planned = diagnosed.Treatment.Concat(patient.TreatmentPlan.Select(r => r.Step)).Select(t => t.Medication).OfType<string>().ToHashSet();
+
+        bool Safe(MedicationDefinition m) => !planned.Contains(m.Id) && !m.AllergyGroups.Any(g => patient.AllergyGroups.Contains(g));
+
+        var swap = (AllergySwaps.TryGetValue(med.DrugClass, out var ids) ? ids : Array.Empty<string>())
+            .Select(id => Database.Medications.TryGetValue(id, out var m) ? m : null)
+            .OfType<MedicationDefinition>()
+            .FirstOrDefault(Safe)
+            ?? Database.Medications.Values.Where(m => m.DrugClass == med.DrugClass && m.Id != med.Id).OrderBy(m => m.Id, StringComparer.Ordinal).FirstOrDefault(Safe);
+        if (swap is null)
+        {
+            return step;
+        }
+
+        patient.Log(Now, $"Allergy to {med.Name.ToLowerInvariant()} on the record: {swap.Name.ToLowerInvariant()} prescribed instead.");
+        return new TreatmentStep
+        {
+            Type = step.Type, Medication = swap.Id, Name = step.Name, PerformedBy = step.PerformedBy,
+            Minutes = step.Minutes, Essential = step.Essential, Room = step.Room,
+        };
     }
 
     private void CompleteTreatmentStep(StaffMember member, Patient patient, int index)
