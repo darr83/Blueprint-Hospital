@@ -592,6 +592,7 @@ public sealed class Patient : Agent
 
     public void RecordObservations(DateTime time, Observations obs)
     {
+        obs = obs.AgeYears is null ? obs with { AgeYears = Age } : obs;
         var score = News2.Calculate(obs);
         _observationHistory.Add((time, obs, score));
         LastObservationsAt = time;
@@ -630,7 +631,8 @@ public sealed class Patient : Agent
             OxygenSaturation: Clamp(b.OxygenSaturation + (e.OxygenSaturation * delta) + (x.OxygenSaturation * k), 60, 100),
             Temperature: Math.Round(Math.Clamp(b.Temperature + (e.Temperature * delta) + (x.Temperature * k), 33, 42.5), 1),
             Consciousness: consciousness,
-            PainScore: Math.Clamp(pain, 0, 10));
+            PainScore: Math.Clamp(pain, 0, 10),
+            AgeYears: Age);
     }
 
     private static int Clamp(double value, int min, int max) => (int)Math.Round(Math.Clamp(value, min, max));

@@ -1101,6 +1101,8 @@ function medicationForm(m) {
       textIn(m, m, "drug_class", "Drug class", { list: "classList" }),
       textIn(m, m, "route", "Route", { list: "routeList" }),
       textIn(m, m, "typical_dose", "Typical dose"),
+      textIn(m, m, "child_dose", "Child dose (under 12)"),
+      numIn(m, m, "minimum_age", "Not under age", { int: true, min: 0, max: 120 }),
       numIn(m, m, "cost_per_dose", "Cost per dose (£)", { int: true, min: 0, max: 100000 }),
       textIn(m, m, "indications", "Used for", { multiline: true, wide: true }),
       textIn(m, m, "contraindications", "Don't give if", { multiline: true, wide: true }))),

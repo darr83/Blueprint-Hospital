@@ -81,10 +81,13 @@ public sealed partial class HospitalSimulation
 
     // ---------------------------------------------------------------- physiotherapy
 
-    /// <summary>Ward patients who need physiotherapy get a session about once a day while a physiotherapist works here.</summary>
+    /// <summary>Physio sessions are booked in the daytime only (08:00 to 17:00), never in the middle of the night.</summary>
+    public const int PhysioFirstHour = 8, PhysioLastHour = 17;
+
+    /// <summary>Ward patients who need physiotherapy get a session about once a day, in the daytime, while a physiotherapist works here.</summary>
     private void SchedulePhysio()
     {
-        if (Now.Second != 0 || !SpacesOfKind(CareSpaceKind.PhysioGym).Any(IsStaffed))
+        if (Now.Second != 0 || Now.Hour < PhysioFirstHour || Now.Hour >= PhysioLastHour || !SpacesOfKind(CareSpaceKind.PhysioGym).Any(IsStaffed))
         {
             return;
         }

@@ -55,7 +55,7 @@
     "grades": ["Registrar"],
     "features": ["red_patients", "arrests", "spills"],
     "goals": [
-      { "type": "count", "text": "Care for 5 red patients", "stat": "ae.triaged.red", "target": 5 },
+      { "type": "count", "text": "Care for 3 red patients", "stat": "ae.triaged.red", "target": 3 },
       { "type": "share_at_least", "text": "85% leave A&E within 4 hours", "stat": "ae.within_4h", "of": ["ae.departed"], "target": 0.85, "min_count": 30 },
       { "type": "rooms", "text": "Build a cleaning room", "room": "cleaning_room", "target": 1 },
       { "type": "count", "text": "Get through your first major incident", "stat": "incidents.handled", "target": 1 }

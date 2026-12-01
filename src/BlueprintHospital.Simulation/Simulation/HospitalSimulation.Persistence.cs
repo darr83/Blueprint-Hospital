@@ -942,7 +942,7 @@ public sealed partial class HospitalSimulation
             DateOfBirth = s.DateOfBirth, Age = s.Age, PastHistory = s.PastHistory, RegularMedications = s.RegularMedications,
             Allergies = s.Allergies, AllergyGroups = s.AllergyGroups, PreviousVisits = s.PreviousVisits, ArrivalMethod = s.ArrivalMethod,
             ArrivedAt = s.ArrivedAt, PresentingComplaint = s.PresentingComplaint, Symptoms = s.Symptoms, Condition = condition,
-            BaselineObservations = s.Baseline, InitialSeverity = s.InitialSeverity,
+            BaselineObservations = s.Baseline.AgeYears is null ? s.Baseline with { AgeYears = s.Age } : s.Baseline, InitialSeverity = s.InitialSeverity,
         };
         p.Severity = s.Severity;
         p.AmbulanceHandover = s.AmbulanceHandover;

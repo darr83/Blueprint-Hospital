@@ -29,7 +29,7 @@ public static class TriageSystem
             return new TriageDecision(TriageCategory.Red, $"NEWS2 {news.Total}: high clinical risk.", news);
         }
 
-        if (observations.OxygenSaturation < 90 || observations.SystolicBp <= 90)
+        if (observations.OxygenSaturation < 90 || News2.CriticallyLowBp(observations))
         {
             return new TriageDecision(TriageCategory.Red, "Critically abnormal observations.", news);
         }
