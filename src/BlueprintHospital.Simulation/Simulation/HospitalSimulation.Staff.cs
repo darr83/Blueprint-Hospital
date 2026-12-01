@@ -140,7 +140,17 @@ public sealed partial class HospitalSimulation
         }
 
         var waitedMinutes = (Now - task.CreatedAt).TotalMinutes;
-        return band + Math.Min(waitedMinutes, 150);
+        var priority = band + Math.Min(waitedMinutes, 150);
+
+        // A job that has waited over two and a half hours keeps climbing (up to just below ongoing Red care), so a
+        // busy department can't leave a minors patient's 2-minute test behind every fresh Amber obs round forever.
+        // Planned lists and paperwork stay at the back.
+        if (waitedMinutes > 150 && band >= GreenRoutine - 50 && band < RedOngoing)
+        {
+            priority = Math.Max(priority, Math.Min(priority + ((waitedMinutes - 150) * 1.5), RedOngoing - 1));
+        }
+
+        return priority;
     }
 
     private void UpdateTaskPriorities()

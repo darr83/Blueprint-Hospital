@@ -488,9 +488,10 @@ public partial class MonitorScreen : Control
 
         var n = _news!;
         var o = _obs!;
+        var typical = News2.Typical(o);
         if (n.RespiratoryRate >= 2)
         {
-            yield return ($"{(n.RespiratoryRate >= 3 ? "***" : "**")} RESP RATE {(o.RespiratoryRate > 20 ? "HIGH" : "LOW")} {o.RespiratoryRate}", n.RespiratoryRate >= 3);
+            yield return ($"{(n.RespiratoryRate >= 3 ? "***" : "**")} RESP RATE {(o.RespiratoryRate > typical.RespiratoryRate ? "HIGH" : "LOW")} {o.RespiratoryRate}", n.RespiratoryRate >= 3);
         }
 
         if (n.OxygenSaturation >= 2)
@@ -500,12 +501,12 @@ public partial class MonitorScreen : Control
 
         if (n.HeartRate >= 2)
         {
-            yield return ($"{(n.HeartRate >= 3 ? "***" : "**")} HR {(o.HeartRate > 90 ? "HIGH" : "LOW")} {o.HeartRate}", n.HeartRate >= 3);
+            yield return ($"{(n.HeartRate >= 3 ? "***" : "**")} HR {(o.HeartRate > typical.HeartRate ? "HIGH" : "LOW")} {o.HeartRate}", n.HeartRate >= 3);
         }
 
         if (n.SystolicBp >= 2)
         {
-            yield return ($"{(n.SystolicBp >= 3 ? "***" : "**")} NIBP SYS {(o.SystolicBp > 200 ? "HIGH" : "LOW")} {o.SystolicBp}", n.SystolicBp >= 3);
+            yield return ($"{(n.SystolicBp >= 3 ? "***" : "**")} NIBP SYS {(o.SystolicBp > typical.SystolicBp ? "HIGH" : "LOW")} {o.SystolicBp}", n.SystolicBp >= 3);
         }
 
         if (n.Temperature >= 2)

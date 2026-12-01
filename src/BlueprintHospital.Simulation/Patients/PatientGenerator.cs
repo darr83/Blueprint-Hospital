@@ -92,7 +92,8 @@ public sealed class PatientGenerator(GameDatabase database, GameRandom random)
             OxygenSaturation: (int)Math.Round(Math.Clamp(random.Normal(o.OxygenSaturation[0], o.OxygenSaturation[1]), 85, 100)),
             Temperature: Math.Round(Math.Clamp(random.Normal(o.Temperature[0], o.Temperature[1]), 30, 42), 1),
             Consciousness: Consciousness.Alert,
-            PainScore: random.Range((int)o.PainScore[0], (int)o.PainScore[1]));
+            PainScore: random.Range((int)o.PainScore[0], (int)o.PainScore[1]),
+            AgeYears: age);
 
         var id = _nextId++;
         var patient = new Patient

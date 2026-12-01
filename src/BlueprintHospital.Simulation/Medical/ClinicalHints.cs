@@ -91,10 +91,11 @@ public static class ClinicalHints
         if (patient.LatestObservations is { } latest)
         {
             var (o, n) = latest;
-            observations.Add(Vital("Heart rate", o.HeartRate.ToString(), n.HeartRate, o.HeartRate > 90 ? "fast" : "slow"));
-            observations.Add(Vital("Breathing rate", o.RespiratoryRate.ToString(), n.RespiratoryRate, o.RespiratoryRate > 20 ? "fast" : "slow"));
+            var typical = News2.Typical(o);
+            observations.Add(Vital("Heart rate", o.HeartRate.ToString(), n.HeartRate, o.HeartRate > typical.HeartRate ? "fast" : "slow"));
+            observations.Add(Vital("Breathing rate", o.RespiratoryRate.ToString(), n.RespiratoryRate, o.RespiratoryRate > typical.RespiratoryRate ? "fast" : "slow"));
             observations.Add(Vital("Oxygen saturation", o.OxygenSaturation + "%", n.OxygenSaturation, "low"));
-            observations.Add(Vital("Blood pressure", o.BloodPressure, n.SystolicBp, o.SystolicBp > 200 ? "high" : "low"));
+            observations.Add(Vital("Blood pressure", o.BloodPressure, n.SystolicBp, o.SystolicBp > typical.SystolicBp ? "high" : "low"));
             observations.Add(Vital("Temperature", o.Temperature.ToString("0.0") + "°C", n.Temperature, o.Temperature > 37.5 ? "raised" : "low", o.Temperature >= 37.8 ? "raised" : null));
             if (o.Consciousness != Consciousness.Alert)
             {

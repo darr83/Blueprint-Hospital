@@ -351,6 +351,14 @@ public sealed partial class HospitalSimulation
                 record.Note = $"Not prescribed: patient allergic ({clash}).";
                 patient.Log(Now, $"{Database.Medications[step.Medication!].Name} not prescribed: {clash} allergy.", important: true);
             }
+            else if (step.Type == TreatmentStepType.Medication && Database.Medications[step.Medication!] is { } young && young.TooYoungFor(patient.Age))
+            {
+                // Not for children this age, and no other medicine to swap to: left off the chart.
+                record.Done = true;
+                record.Withheld = true;
+                record.Note = $"Not prescribed: not for under {young.MinimumAge}s.";
+                patient.Log(Now, $"{young.Name} not prescribed: not for children under {young.MinimumAge}.", important: true);
+            }
             else if (step.Type == TreatmentStepType.Medication)
             {
                 var med = Database.Medications[step.Medication!];
@@ -403,15 +411,17 @@ public sealed partial class HospitalSimulation
     {
         if (step.Type != TreatmentStepType.Medication || step.Medication is null
             || !Database.Medications.TryGetValue(step.Medication, out var med)
-            || !med.AllergyGroups.Any(g => patient.AllergyGroups.Contains(g)))
+            || (!med.AllergyGroups.Any(g => patient.AllergyGroups.Contains(g)) && !med.TooYoungFor(patient.Age)))
         {
             return step;
         }
 
+        var tooYoung = med.TooYoungFor(patient.Age) && !med.AllergyGroups.Any(g => patient.AllergyGroups.Contains(g));
+
         // Not something they are already getting from this plan (no double paracetamol).
         var planned = diagnosed.Treatment.Concat(patient.TreatmentPlan.Select(r => r.Step)).Select(t => t.Medication).OfType<string>().ToHashSet();
 
-        bool Safe(MedicationDefinition m) => !planned.Contains(m.Id) && !m.AllergyGroups.Any(g => patient.AllergyGroups.Contains(g));
+        bool Safe(MedicationDefinition m) => !planned.Contains(m.Id) && !m.AllergyGroups.Any(g => patient.AllergyGroups.Contains(g)) && !m.TooYoungFor(patient.Age);
 
         var swap = (AllergySwaps.TryGetValue(med.DrugClass, out var ids) ? ids : Array.Empty<string>())
             .Select(id => Database.Medications.TryGetValue(id, out var m) ? m : null)
@@ -423,7 +433,9 @@ public sealed partial class HospitalSimulation
             return step;
         }
 
-        patient.Log(Now, $"Allergy to {med.Name.ToLowerInvariant()} on the record: {swap.Name.ToLowerInvariant()} prescribed instead.");
+        patient.Log(Now, tooYoung
+            ? $"{med.Name} is not given under {med.MinimumAge}: {swap.Name.ToLowerInvariant()} prescribed instead."
+            : $"Allergy to {med.Name.ToLowerInvariant()} on the record: {swap.Name.ToLowerInvariant()} prescribed instead.");
         return new TreatmentStep
         {
             Type = step.Type, Medication = swap.Id, Name = step.Name, PerformedBy = step.PerformedBy,
@@ -451,10 +463,17 @@ public sealed partial class HospitalSimulation
                 record.Note = $"Not given: patient allergic ({clash}). Alternative considered.";
                 patient.Log(Now, $"{med.Name} withheld by {member.Name}: allergy check found {clash} allergy.", important: true);
             }
+            else if (med.TooYoungFor(patient.Age))
+            {
+                record.Withheld = true;
+                record.Note = $"Not given: not for under {med.MinimumAge}s.";
+                patient.Log(Now, $"{med.Name} withheld by {member.Name}: not given to children under {med.MinimumAge}.", important: true);
+            }
             else
             {
-                record.Note = $"{med.TypicalDose}, {med.Route}";
-                patient.Log(Now, $"{med.Name} {med.TypicalDose} ({med.Route}) given by {member.Name}.");
+                var dose = med.DoseFor(patient.Age);
+                record.Note = $"{dose}, {med.Route}";
+                patient.Log(Now, $"{med.Name} {dose} ({med.Route}) given by {member.Name}.");
                 var cost = MedicineCost(med.CostPerDose);
                 Stats.MedicationCost += cost;
                 Book(MoneyCategory.Medicines, -cost);
