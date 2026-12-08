@@ -1945,6 +1945,17 @@ public partial class SmokeTest : Node
         Check(RoomSigns.KindOf(stairs) == RoomSigns.DoorKind.Single && !RoomSigns.OpenGap(stairs), "Stairs should have an ordinary single door.");
         Check(RoomSigns.KindOf(lift) == RoomSigns.DoorKind.None && !RoomSigns.OpenGap(lift), "A lift should have its steel sliding doors, not a swinging door.");
         Check(sim.SpacesOfKind(Simulation.Hospital.CareSpaceKind.Waiting).All(RoomSigns.OpenGap), "Waiting room doorways should be plain gaps.");
+        Check(RoomSigns.DoorFill(lift, lift.Doors[0].Width).Infill == 0, "A lift doorway should have no wall infill behind its sliding doors.");
+        Check(RoomSigns.DoorFill(stairs, 4).Infill > 0, "A wide stairs doorway should keep wall beside its single door.");
+
+        // Open-plan public rooms have no swinging door, so nothing may fill their doorway (Darren's cafe doors were walled up in 3D).
+        foreach (var (template, w, l) in new[] { ("cafeteria", 12, 11), ("vending_point", 5, 6), ("outpatient_reception", 8, 8) })
+        {
+            var room = sim.CheckRoom(sim.AutoPlan(template, new Simulation.World.GridRect(b.X + 2, b.Y + 2, w, l))).Preview;
+            Check(room is not null, $"No preview for a {template}.");
+            var fill = RoomSigns.DoorFill(room!, room!.Doors[0].Width);
+            Check(fill.Leaves == 0 && fill.Infill == 0, $"A {template} doorway should be fully open, but has {fill.Leaves} leaves and {fill.Infill} tiles of wall in it.");
+        }
 
         // Upstairs: a corridor from the lift door across the building, then a ward off it.
         var upLift = sim.ShaftOf(lift).Single(s => sim.FloorOf(s) == 1);

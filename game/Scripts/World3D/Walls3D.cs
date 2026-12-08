@@ -528,10 +528,8 @@ public partial class Walls3D : Node3D
             }
         }
 
-        var kind = RoomSigns.KindOf(space);
-        var leaves = kind switch { RoomSigns.DoorKind.Double => 2, RoomSigns.DoorKind.Single => 1, _ => 0 };
-        var leafTiles = leaves == 0 ? 0 : Math.Min(doorTiles / leaves, 2.0);
-        var spare = doorTiles - (leafTiles * leaves);
+        // Rooms with no swinging door (cafes, vending points, clinic receptions, lifts) get no infill: the whole doorway stays open.
+        var (leaves, leafTiles, spare) = RoomSigns.DoorFill(space, doorTiles);
         var gapStart = start + (spare / 2);
         var wallH = Height;
         var frameH = Kit3D.H(RoomSigns.FrameHeight);
