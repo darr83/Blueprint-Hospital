@@ -41,7 +41,7 @@ public partial class DoorShots : Node
     private static readonly GridRect B = StarterSite.MainBuildingFootprint;
 
     /// <summary>Where each shot looks: the lift and stairs side by side, and the waiting room's inner and entrance doors.</summary>
-    private static readonly (string Name, double X, double Y, float Zoom)[] Targets =
+    private static readonly System.Collections.Generic.List<(string Name, double X, double Y, float Zoom)> Targets = new()
     {
         ("lift_stairs", B.X + 53.5, B.Y + 18, 2.6f),
         ("waiting_inner", B.X + 26.5, B.Y + 26.5, 2.6f),
@@ -76,7 +76,7 @@ public partial class DoorShots : Node
         }
 
         var index = _shot / 2;
-        if (index >= Targets.Length * 4)
+        if (index >= Targets.Count * 4)
         {
             GD.Print("[doors] Done.");
             GetTree().Quit(0);
@@ -115,6 +115,25 @@ public partial class DoorShots : Node
         {
             var check = sim.BuildRoom(sim.AutoPlan(template, rect));
             GD.Print($"[doors] {template}: {(check.CanBuild ? "built" : string.Join("; ", check.Problems))}");
+        }
+
+        // A corridor along the far side of the waiting room, with a cafe and a clinic reception opening onto it, and a
+        // vending point opening onto the A&E corridor: rooms with an open doorway and no swinging door.
+        foreach (var (template, rect, side) in new[]
+        {
+            ("corridor", new GridRect(B.X + 37, B.Y + 26, 23, 3), (WallSide?)null),
+            ("cafeteria", new GridRect(B.X + 39, B.Y + 29, 12, 11), WallSide.North),
+            ("outpatient_reception", new GridRect(B.X + 51, B.Y + 29, 8, 8), WallSide.North),
+            ("vending_point", new GridRect(B.X + 14, B.Y + 17, 5, 6), WallSide.North),
+        })
+        {
+            var check = sim.BuildRoom(sim.AutoPlan(template, rect, doorSide: side));
+            GD.Print($"[doors] {template}: {(check.CanBuild ? "built" : string.Join("; ", check.Problems))}");
+            if (template != "corridor" && check.CanBuild)
+            {
+                var (mx, my) = RoomSigns.DoorMiddle(sim.Spaces.Last(s => s.TemplateId == template));
+                Targets.Add((template, mx, my, 2.6f));
+            }
         }
     }
 }

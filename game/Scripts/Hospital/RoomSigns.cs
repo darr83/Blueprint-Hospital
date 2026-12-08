@@ -64,6 +64,23 @@ public static class RoomSigns
     };
 
     /// <summary>
+    /// How a doorway <paramref name="doorTiles"/> wide is filled: how many leaves hang in it, how wide each is, and
+    /// how much wall infill stands beside them (half each side). Rooms with no swinging door (cafes, vending points,
+    /// clinic receptions, lifts) have no infill: the whole doorway stays open to walk through.
+    /// </summary>
+    public static (int Leaves, double LeafTiles, double Infill) DoorFill(CareSpace space, double doorTiles)
+    {
+        var leaves = KindOf(space) switch { DoorKind.Double => 2, DoorKind.Single => 1, _ => 0 };
+        if (leaves == 0)
+        {
+            return (0, 0, 0);
+        }
+
+        var leafTiles = Math.Min(doorTiles / leaves, 2.0);
+        return (leaves, leafTiles, doorTiles - (leafTiles * leaves));
+    }
+
+    /// <summary>
     /// Rooms whose doorways are a plain gap in the wall, with no frame or lintel: waiting rooms. Their
     /// name board stands on the wall beside the gap instead (the front entrance keeps its glass doors).
     /// </summary>
