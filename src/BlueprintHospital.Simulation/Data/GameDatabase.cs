@@ -317,6 +317,16 @@ public sealed class GameDatabase
                 Unknown("rooms", "room", r);
             }
 
+            foreach (var t in level.Tests.Where(t => !Investigations.ContainsKey(t)))
+            {
+                Unknown("tests", "investigation", t);
+            }
+
+            foreach (var t in level.Tests.Where(t => Investigations.TryGetValue(t, out var test) && test.Room is not null))
+            {
+                errors.Add(new DataValidationError(LevelsFolder, level.Id, "tests", $"'{t}' needs a room, so it comes with that room; list only tests with no room."));
+            }
+
             if (level.ScriptedIncident is { } incident && Incidents.Count > 0 && !Incidents.ContainsKey(incident))
             {
                 Unknown("scripted_incident", "major incident", incident);

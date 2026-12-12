@@ -110,20 +110,20 @@ public class OutbreakTests
     [Fact]
     public void Norovirus_only_breaks_out_by_itself_with_seasons_and_from_acute_medicine_in_a_career()
     {
-        Assert.Equal(4, new SimulationHarness(type: GameType.Career).Sim.LevelOfFeature(LevelFeatures.Outbreaks));
+        Assert.Equal(5, new SimulationHarness(type: GameType.Career).Sim.LevelOfFeature(LevelFeatures.Outbreaks));
         Assert.False(new SimulationHarness().Sim.OutbreaksActive);
         Assert.True(new SimulationHarness(seasons: true).Sim.OutbreaksActive);
     }
 
     [Fact]
-    public void Level_3_brings_a_scripted_road_crash_that_counts_towards_its_goals()
+    public void Level_4_brings_a_scripted_road_crash_that_counts_towards_its_goals()
     {
         var h = new SimulationHarness(seed: 62, type: GameType.Career, incidents: MajorIncidentFrequency.Rare);
-        h.Sim.SetLevel(3);
+        h.Sim.SetLevel(4);
         h.Sim.AdjustBalance(100_000_000);
-        new CareerHospitalBuilder(h).BuildUpTo(3);
+        new CareerHospitalBuilder(h).BuildUpTo(4);
         Assert.Contains(h.Sim.Spaces, s => s.Kind == CareSpaceKind.Resus);
-        var goal = h.Database.Levels[2].Goals.Single(g => g.Stat == StatKeys.IncidentsHandled);
+        var goal = h.Database.Levels[3].Goals.Single(g => g.Stat == StatKeys.IncidentsHandled);
         Assert.False(h.Sim.Goals.Single(g => g.Goal == goal).Done);
 
         h.RunUntil(() => h.Sim.ActiveIncident is not null, TimeSpan.FromHours(14), "the scripted major incident");
@@ -138,11 +138,11 @@ public class OutbreakTests
     }
 
     [Fact]
-    public void With_major_incidents_off_the_level_3_incident_goal_is_already_met()
+    public void With_major_incidents_off_the_level_4_incident_goal_is_already_met()
     {
         var h = new SimulationHarness(seed: 63, type: GameType.Career, incidents: MajorIncidentFrequency.Off);
-        h.Sim.SetLevel(3);
-        var goal = h.Database.Levels[2].Goals.Single(g => g.Stat == StatKeys.IncidentsHandled);
+        h.Sim.SetLevel(4);
+        var goal = h.Database.Levels[3].Goals.Single(g => g.Stat == StatKeys.IncidentsHandled);
         Assert.True(h.Sim.Goals.Single(g => g.Goal == goal).Done);
     }
 }

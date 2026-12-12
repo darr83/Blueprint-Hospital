@@ -44,6 +44,12 @@ public sealed class SimulationOptions
     /// <summary>The player can keep spending when the balance is below zero (the money is still counted).</summary>
     public bool UnlimitedMoney { get; init; }
 
+    /// <summary>Sandbox "Rich" start: the bank balance a new game starts with at least (null: the usual).</summary>
+    public long? StartingMoney { get; init; }
+
+    /// <summary>Sandbox "Patients a day": how busy A&amp;E is as a multiple of the usual day (about 34 patients). Career ignores it.</summary>
+    public double PatientVolume { get; init; } = 1;
+
     /// <summary>How often patients already in a bed have sudden emergencies (tests leave them off unless they ask).</summary>
     public WardEmergencyFrequency WardEmergencies { get; init; } = WardEmergencyFrequency.Off;
 
@@ -145,7 +151,11 @@ public sealed partial class HospitalSimulation
         Type = _options.Type;
         UnlockStartingDepartments();
         StartProgression(_options.Type);
-        if (IsCareer)
+        if (IsCareer && _options.Start == StartingHospital.EmptyBuilding)
+        {
+            SetUpCareerPlot();
+        }
+        else if (IsCareer)
         {
             SetUpWalkInCentre();
         }
@@ -156,6 +166,15 @@ public sealed partial class HospitalSimulation
         else
         {
             CreateStartingStaff();
+        }
+
+        if (!IsCareer && !IsTutorial)
+        {
+            PatientVolume = _options.PatientVolume > 0 ? _options.PatientVolume : 1;
+            if (_options.StartingMoney is { } money && money > Balance)
+            {
+                Balance = money;
+            }
         }
 
         RefreshCandidatesIfDue();
@@ -330,11 +349,13 @@ public sealed partial class HospitalSimulation
             return;
         }
 
-        var expected = _arrivalProfile.RateAt(Now) * _options.ArrivalRateMultiplier * LevelArrivalRate * SeasonalVolume(Now) * dt / 3600.0;
+        var expected = _arrivalProfile.RateAt(Now) * _options.ArrivalRateMultiplier * PatientVolume * LevelArrivalRate * SeasonalVolume(Now) * dt / 3600.0;
         var count = Random.Poisson(expected);
         for (var i = 0; i < count; i++)
         {
+            _arrivalBeyondCare = IsCareer && Random.Chance(1 - TreatableShare) && Database.Conditions.Values.Any(c => WithinLevelLimits(c) && IsBeyondCareCandidate(c));
             var patient = _generator.Generate(Now, IsFeatureOn(LevelFeatures.Ambulances) ? null : ArrivalMethod.WalkIn);
+            _arrivalBeyondCare = false;
             MaybePoliceEscort(patient);
             if (patient.ArrivalMethod == ArrivalMethod.WalkIn)
             {
@@ -363,6 +384,7 @@ public sealed partial class HospitalSimulation
 
     private void AdmitNewPatient(Patient patient, GridCoord? from = null)
     {
+        MarkBeyondCare(patient);
         _patients[patient.Id] = patient;
         Stats.RecordArrival(patient);
 

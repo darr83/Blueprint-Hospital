@@ -240,6 +240,14 @@ public partial class SmokeTest : Node
                     Check(menu.NewGameSeasons?.ButtonPressed == true, "Seasons should be on by default on the New Game screen.");
                     Check(menu.NewGameMonth?.Selected == 3, "A new game should start in April by default.");
                     Check(menu.NewGameIncidents?.Selected == 1, "Major incidents should be Rare by default on the New Game screen.");
+                    Check(menu.NewGameCareer?.ButtonPressed == true, "Career should be picked by default on the New Game screen.");
+                    Check(menu.NewGameSandboxSetup?.Visible == false, "The Sandbox setup should be hidden while Career is picked.");
+                    if (menu.NewGameSandbox is { } sandbox)
+                    {
+                        sandbox.ButtonPressed = true;
+                    }
+
+                    Check(menu.NewGameSandboxSetup?.Visible == true, "Picking Sandbox should show its setup (start, money, patients a day).");
                 }
 
                 manager.StartNewGame("Smoke Test Empty", Simulation.Simulation.StartingHospital.EmptyBuilding);

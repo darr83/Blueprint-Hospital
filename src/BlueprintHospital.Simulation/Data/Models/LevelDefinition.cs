@@ -23,7 +23,7 @@ public sealed class LevelDefinition : IDataRecord
     /// <summary>Money given when the level is reached.</summary>
     public int Grant { get; init; }
 
-    /// <summary>How busy A&amp;E is at this level, as a share of a full hospital's arrivals (1 = full).</summary>
+    /// <summary>How busy A&amp;E is at this level, as a multiple of the arrival profile's usual day (1 = about 34 patients a day).</summary>
     public double ArrivalRate { get; init; } = 1;
 
     /// <summary>Departments that can be opened from this level (they may still have an opening cost).</summary>
@@ -40,6 +40,12 @@ public sealed class LevelDefinition : IDataRecord
     /// level lists comes with its role.
     /// </summary>
     public IReadOnlyList<string> Grades { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Bedside and lab tests (investigations with no room) first available at this level. A test no level lists is
+    /// always available; tests that need a room come with that room.
+    /// </summary>
+    public IReadOnlyList<string> Tests { get; init; } = Array.Empty<string>();
 
     /// <summary>Parts of the game switched on from this level: see <see cref="LevelFeatures"/>.</summary>
     public IReadOnlyList<string> Features { get; init; } = Array.Empty<string>();
@@ -62,7 +68,8 @@ public sealed class LevelDefinition : IDataRecord
         context.RequireText("name", Name);
         context.RequireRange("number", Number, 1, 100);
         context.RequireRange("grant", Grant, 0, 100_000_000);
-        context.RequireRange("arrival_rate", ArrivalRate, 0, 5);
+        context.RequireRange("arrival_rate", ArrivalRate, 0, 12);
+        context.RequireIds("tests", Tests);
         context.RequireIds("departments", Departments);
         context.RequireIds("rooms", Rooms);
         context.RequireIds("features", Features);
@@ -108,6 +115,9 @@ public enum LevelGoalType
 
     /// <summary>The building has at least this many floors, counting the ground floor.</summary>
     Floors,
+
+    /// <summary>A&amp;E is open to patients: it has a fitted-out waiting room, triage, a cubicle, a nurse and a doctor.</summary>
+    EmergencyOpen,
 }
 
 /// <summary>One goal of a level, e.g. "Treat 20 A&amp;E patients".</summary>

@@ -57,15 +57,16 @@ public partial class GameManager : Node
         }
     }
 
-    public void StartNewGame(string hospitalName, Simulation.Simulation.StartingHospital start = Simulation.Simulation.StartingHospital.SmallEmergency, bool unlimitedMoney = false, Simulation.Simulation.WardEmergencyFrequency wardEmergencies = Simulation.Simulation.WardEmergencyFrequency.Realistic, Simulation.Simulation.GameType type = Simulation.Simulation.GameType.Sandbox, Simulation.World.SitePlan? plan = null, bool chooseSite = false, SeasonChoice? seasons = null)
+    public void StartNewGame(string hospitalName, Simulation.Simulation.StartingHospital start = Simulation.Simulation.StartingHospital.SmallEmergency, bool unlimitedMoney = false, Simulation.Simulation.WardEmergencyFrequency wardEmergencies = Simulation.Simulation.WardEmergencyFrequency.Realistic, Simulation.Simulation.GameType type = Simulation.Simulation.GameType.Sandbox, Simulation.World.SitePlan? plan = null, bool chooseSite = false, SeasonChoice? seasons = null, double patientVolume = 1, long? startingMoney = null)
     {
         if (Database is null)
         {
             return;
         }
 
-        Session = GameSession.CreateNew(Database, hospitalName, start, unlimitedMoney, wardEmergencies, type, plan, seasons);
-        SitePlanning = chooseSite ? new NewGameChoices(hospitalName, start, unlimitedMoney, wardEmergencies, type, seasons ?? SeasonChoice.Default) : null;
+        var sandbox = new SandboxChoice(patientVolume, startingMoney);
+        Session = GameSession.CreateNew(Database, hospitalName, start, unlimitedMoney, wardEmergencies, type, plan, seasons, sandbox);
+        SitePlanning = chooseSite ? new NewGameChoices(hospitalName, start, unlimitedMoney, wardEmergencies, type, seasons ?? SeasonChoice.Default, sandbox) : null;
         SitePlanStep = Hospital.SitePlanStep.MainEntrance;
         ChangeScene(HospitalScene);
     }
@@ -95,7 +96,7 @@ public partial class GameManager : Node
             return;
         }
 
-        Session = GameSession.CreateNew(Database, c.HospitalName, c.Start, c.UnlimitedMoney, c.WardEmergencies, c.Type, plan, c.Seasons);
+        Session = GameSession.CreateNew(Database, c.HospitalName, c.Start, c.UnlimitedMoney, c.WardEmergencies, c.Type, plan, c.Seasons, c.Sandbox);
         SitePlanStep = next;
         ChangeScene(HospitalScene);
     }
@@ -127,6 +128,16 @@ public partial class GameManager : Node
 
     /// <summary>Where the ready-built example hospital ships, beside the game data.</summary>
     public const string ExampleHospitalPath = "res://Data/Examples/" + Simulation.Simulation.ExampleHospital.FileName;
+
+    /// <summary>
+    /// Starts a Sandbox game from the example hospital (the New Game "Ready-made 3-floor hospital" choice), with the
+    /// player's choice of patients a day and money.
+    /// </summary>
+    public void LoadExampleHospital(double patientVolume, long? startingMoney, bool unlimitedMoney)
+    {
+        LoadExampleHospital();
+        Session?.Simulation.ApplySandboxChoices(patientVolume, startingMoney, unlimitedMoney);
+    }
 
     /// <summary>Loads the example hospital: three floors, every department, fully staffed.</summary>
     public void LoadExampleHospital()
@@ -184,4 +195,4 @@ public partial class GameManager : Node
 }
 
 /// <summary>The New Game panel's choices, kept while the player plans the site.</summary>
-public sealed record NewGameChoices(string HospitalName, Simulation.Simulation.StartingHospital Start, bool UnlimitedMoney, Simulation.Simulation.WardEmergencyFrequency WardEmergencies, Simulation.Simulation.GameType Type, SeasonChoice Seasons);
+public sealed record NewGameChoices(string HospitalName, Simulation.Simulation.StartingHospital Start, bool UnlimitedMoney, Simulation.Simulation.WardEmergencyFrequency WardEmergencies, Simulation.Simulation.GameType Type, SeasonChoice Seasons, SandboxChoice? Sandbox = null);

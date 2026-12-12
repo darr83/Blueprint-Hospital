@@ -19,7 +19,7 @@ public abstract class CareerLevelTest(ITestOutputHelper output)
 
     protected void Plays(int level)
     {
-        var h = new SimulationHarness(seed: 4100 + level, arrivals: true, type: GameType.Career);
+        var h = new SimulationHarness(seed: 4100 + level, arrivals: true, type: GameType.Career, lively: false);
         h.Sim.SetLevel(level);
         h.Sim.AdjustBalance(100_000_000);
         var builder = new CareerHospitalBuilder(h);
@@ -59,49 +59,76 @@ public sealed class CareerLevel1Test(ITestOutputHelper o) : CareerLevelTest(o)
 public sealed class CareerLevel2Test(ITestOutputHelper o) : CareerLevelTest(o)
 {
     [Fact]
-    public void Level_2_emergency_department_can_be_completed() => Plays(2);
+    public void Level_2_minor_injuries_can_be_completed() => Plays(2);
 }
 
 public sealed class CareerLevel3Test(ITestOutputHelper o) : CareerLevelTest(o)
 {
     [Fact]
-    public void Level_3_resus_can_be_completed() => Plays(3);
+    public void Level_3_emergency_department_can_be_completed() => Plays(3);
 }
 
 public sealed class CareerLevel4Test(ITestOutputHelper o) : CareerLevelTest(o)
 {
     [Fact]
-    public void Level_4_acute_medicine_can_be_completed() => Plays(4);
+    public void Level_4_resus_can_be_completed() => Plays(4);
 }
 
 public sealed class CareerLevel5Test(ITestOutputHelper o) : CareerLevelTest(o)
 {
     [Fact]
-    public void Level_5_general_surgery_can_be_completed() => Plays(5);
+    public void Level_5_acute_medicine_can_be_completed() => Plays(5);
 }
 
 public sealed class CareerLevel6Test(ITestOutputHelper o) : CareerLevelTest(o)
 {
     [Fact]
-    public void Level_6_outpatients_can_be_completed() => Plays(6);
+    public void Level_6_general_surgery_can_be_completed() => Plays(6);
 }
 
 public sealed class CareerLevel7Test(ITestOutputHelper o) : CareerLevelTest(o)
 {
     [Fact]
-    public void Level_7_critical_care_can_be_completed() => Plays(7);
+    public void Level_7_outpatients_can_be_completed() => Plays(7);
 }
 
 public sealed class CareerLevel8Test(ITestOutputHelper o) : CareerLevelTest(o)
 {
     [Fact]
-    public void Level_8_bones_and_hearts_can_be_completed() => Plays(8);
+    public void Level_8_critical_care_can_be_completed() => Plays(8);
 }
 
-public sealed class CareerLevel9Test(ITestOutputHelper o) : CareerLevelTest(o)
+/// <summary>
+/// The specialty levels from 9 on. Playing them through takes the test hospital, which has only a ground floor, more
+/// beds and cubicles than it can hold at 150 to 200 patients a day, so these check each level can be built, opens its
+/// department, takes its specialty patients in and counts every goal, over half a game day.
+/// </summary>
+public sealed class CareerLaterLevelTests
 {
-    [Fact]
-    public void Level_9_brain_gut_and_womens_health_can_be_completed() => Plays(9);
+    [Theory]
+    [InlineData(9, "trauma_orthopaedics")]
+    [InlineData(10, "cardiology")]
+    [InlineData(11, "gastroenterology")]
+    [InlineData(12, "neurology")]
+    [InlineData(13, "gynaecology")]
+    [InlineData(14, "paediatrics")]
+    public void A_specialty_level_can_be_built_and_takes_its_own_patients(int level, string department)
+    {
+        var h = new SimulationHarness(seed: 4100 + level, arrivals: true, type: GameType.Career, lively: false);
+        h.Sim.SetLevel(level);
+        h.Sim.AdjustBalance(100_000_000);
+        new CareerHospitalBuilder(h).BuildUpTo(level);
+        Assert.True(h.Sim.IsDepartmentOpen(department), $"{department} is not open.");
+
+        var arrived = new List<Patients.Patient>();
+        h.Events.Subscribe<PatientArrived>(e => arrived.Add(e.Patient));
+        h.RunFor(TimeSpan.FromHours(12));
+
+        Assert.True(arrived.Count > 40, $"Only {arrived.Count} patients came.");
+        Assert.Contains(arrived, p => p.Condition.Department == department && p.BeyondCare is null);
+        Assert.All(h.Sim.Goals, g => Assert.False(string.IsNullOrEmpty(g.Detail), g.Goal.Text));
+        Assert.Contains(h.Sim.Goals, g => g.Progress > 0);
+    }
 }
 
 /// <summary>Checks the patients each level sends match what it has unlocked.</summary>
@@ -109,11 +136,11 @@ public class CareerArrivalTests
 {
     [Theory]
     [InlineData(1)]
-    [InlineData(2)]
     [InlineData(3)]
+    [InlineData(4)]
     public void Patients_are_no_sicker_or_younger_than_the_level_can_look_after(int level)
     {
-        var h = new SimulationHarness(seed: 21 + level, arrivals: true, arrivalMultiplier: 3, type: GameType.Career);
+        var h = new SimulationHarness(seed: 21 + level, arrivals: true, type: GameType.Career);
         h.Sim.SetLevel(level);
         h.Sim.AdjustBalance(100_000_000);
         new CareerHospitalBuilder(h).BuildUpTo(level);
@@ -138,7 +165,7 @@ public class CareerArrivalTests
         else
         {
             // Few children are well enough for majors (the youngest look red by adult scores), so look for them once resus is open.
-            Assert.True(level < 3 || arrived.Any(p => p.Age < HospitalSimulation.AdultAge), "No children came.");
+            Assert.True(level < 4 || arrived.Any(p => p.Age < HospitalSimulation.AdultAge), "No children came.");
             Assert.True(arrived.Any(p => p.ArrivalMethod == Patients.ArrivalMethod.Ambulance), "No ambulances came.");
             Assert.True(triaged.Contains(worst), $"Nobody was triaged {worst}: {string.Join(", ", triaged)}.");
         }
@@ -151,17 +178,23 @@ public class CareerArrivalTests
     public void Only_patients_of_departments_the_player_has_opened_come_in_or_ones_a_and_e_sends_home()
     {
         var h = new SimulationHarness(seed: 5, arrivals: true, arrivalMultiplier: 3, type: GameType.Career);
-        h.Sim.SetLevel(4);
+        h.Sim.SetLevel(5);
         var arrived = new List<Patients.Patient>();
         h.Events.Subscribe<PatientArrived>(e => arrived.Add(e.Patient));
         h.RunFor(TimeSpan.FromHours(10));
 
-        // General Medicine is free and available on level 4, but has no rooms yet.
+        // General Medicine is free and available on level 5, but has no rooms yet.
         Assert.True(h.Sim.IsUnlocked("general_medicine"));
         Assert.False(h.Sim.IsDepartmentOpen("general_medicine"));
-        Assert.NotEmpty(arrived);
-        Assert.All(arrived, p => Assert.True(p.Condition.Department == "emergency" || p.Condition.Disposition == Disposition.Discharge, p.Condition.Id));
-        Assert.Contains(arrived, p => p.Condition.Department != "emergency");
+        Assert.True(arrived.Count > 100, $"Only {arrived.Count} patients came.");
+        var treatable = arrived.Where(p => p.BeyondCare is null).ToList();
+        Assert.All(treatable, p => Assert.True(p.Condition.Department == "emergency" || p.Condition.Disposition == Disposition.Discharge, p.Condition.Id));
+        Assert.Contains(treatable, p => p.Condition.Department != "emergency");
+
+        // About one in ten needs something the hospital hasn't got yet, and says what.
+        var share = (arrived.Count - treatable.Count) / (double)arrived.Count;
+        Assert.InRange(share, 0.04, 0.18);
+        Assert.Contains(arrived, p => p.BeyondCare == "Acute and General Medicine");
     }
 }
 
@@ -212,6 +245,13 @@ internal sealed class CareerHospitalBuilder(SimulationHarness h)
         Wings();
         for (var l = 1; l <= level; l++)
         {
+            // The ground floor only holds so much: for a later specialty level, build the core hospital (levels 1 to 6)
+            // and that level's own rooms. Patients of the specialties left out are transferred, as a player's would be.
+            if (l >= 7 && l < level)
+            {
+                continue;
+            }
+
             Level(l);
         }
 
@@ -235,56 +275,71 @@ internal sealed class CareerHospitalBuilder(SimulationHarness h)
             case 1:
                 Room("minors_cubicle", 7);
                 Room("minors_cubicle", 7);
+                Room("minors_cubicle", 7);
                 Room("public_toilets", 7);
-
-                // "Hire 2 more staff": two more nurses from Recruitment.
-                foreach (var nurse in Sim.Candidates.Where(c => c.Role == Staff.StaffRole.Nurse).Take(2).ToList())
-                {
-                    Assert.NotNull(Sim.Hire(nurse.Id, null));
-                }
-
                 break;
             case 2:
-                Room("majors_cubicle", 7);
-                Room("majors_cubicle", 7);
-                Room("majors_cubicle", 7);
                 Room("xray_room", 8);
-                Room("emergency_ward", 12);
                 Room("accessible_toilet", 5);
+                Room("minors_room", 14, deep: true);
                 break;
             case 3:
-                Room("resus_bay", 10);
+                Room("majors_cubicle", 7);
+                Room("majors_cubicle", 7);
+                Room("majors_cubicle", 7);
+                Room("majors_cubicle", 7);
+                Room("triage_room", 7);
+                Room("emergency_ward", 12);
                 Room("cleaning_room", 4);
                 break;
             case 4:
-                Ward("acute_medical_unit");
-                Ward("medical_ward");
+                Room("resus_bay", 10);
+                Room("resus_bay", 10);
+                break;
+            case 5:
+                Ward("acute_medical_unit", 20);
+                Ward("medical_ward", 20);
                 Room("pharmacy", 6);
                 Room("cafeteria", 10);
                 break;
-            case 5:
+            case 6:
                 Room("operating_theatre", 12);
                 Room("anaesthetic_room", 7);
                 Ward("surgical_assessment_unit");
                 Ward("surgical_ward");
                 Room("ct_scanner", 9);
                 break;
-            case 6:
+            case 7:
                 Room("outpatient_reception", 6);
                 Room("medical_clinic", 7);
                 Room("surgical_clinic", 7);
                 Assert.True(Sim.AddFloor().CanBuild);
                 break;
-            case 7:
+            case 8:
                 Ward("intensive_care_unit");
                 Ward("high_dependency_unit");
                 break;
-            case 8:
-                Ward("orthopaedic_ward");
-                break;
             case 9:
-                Ward("neurology_ward");
+                Ward("orthopaedic_ward");
+                Room("plaster_room", 7);
+                break;
+            case 10:
+                Ward("coronary_care_unit");
+                break;
+            case 11:
+                Room("endoscopy_room", 9);
                 Ward("gastro_ward");
+                break;
+            case 12:
+                Ward("stroke_unit");
+                break;
+            case 13:
+                Ward("gynaecology_ward");
+                Room("delivery_room", 9);
+                Ward("mother_baby_ward");
+                break;
+            case 14:
+                Ward("childrens_ward");
                 break;
         }
     }
@@ -315,7 +370,7 @@ internal sealed class CareerHospitalBuilder(SimulationHarness h)
         Build(Sim.BuildRoom(new RoomPlan("corridor", rect, WallSide.South)), $"corridor at {rect}");
 
     /// <summary>A ward 7 m along the corridor in the deepest plot left.</summary>
-    private void Ward(string templateId) => Room(templateId, 14, deep: true);
+    private void Ward(string templateId, int width = 14) => Room(templateId, width, deep: true);
 
     /// <summary>
     /// Builds a room <paramref name="width"/> tiles along the corridor, as deep as the plot allows: in the

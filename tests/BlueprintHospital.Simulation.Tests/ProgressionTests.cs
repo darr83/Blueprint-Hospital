@@ -15,10 +15,10 @@ public class ProgressionTests
         new(seed: seed, arrivals: arrivals, arrivalMultiplier: arrivalMultiplier, type: GameType.Career);
 
     [Fact]
-    public void Ten_levels_unlock_every_room_staff_role_and_department_between_them()
+    public void Fifteen_levels_unlock_every_room_staff_role_and_department_between_them()
     {
         var db = new SimulationHarness().Database;
-        Assert.Equal(Enumerable.Range(1, 10), db.Levels.Select(l => l.Number));
+        Assert.Equal(Enumerable.Range(1, 15), db.Levels.Select(l => l.Number));
 
         var rooms = db.Levels.SelectMany(l => l.Rooms).ToList();
         Assert.Equal(rooms.Count, rooms.Distinct().Count());
@@ -80,7 +80,7 @@ public class ProgressionTests
         Assert.True(h.Sim.IsRoomUnlocked("triage_room"));
         Assert.True(h.Sim.IsRoomUnlocked("corridor"));
         Assert.False(h.Sim.IsRoomUnlocked("resus_bay"));
-        Assert.Equal(3, h.Sim.LevelOfRoom("resus_bay"));
+        Assert.Equal(4, h.Sim.LevelOfRoom("resus_bay"));
         Assert.False(h.Sim.IsRoomUnlocked("add_floor"));
 
         Assert.True(h.Sim.IsRoleUnlocked(StaffRole.Nurse));
@@ -91,12 +91,32 @@ public class ProgressionTests
         StaffGrades.Grade Grade(string title) => StaffGrades.All.Single(g => g.Title == title);
         Assert.True(h.Sim.IsGradeUnlocked(Grade("Junior Doctor")));
         Assert.False(h.Sim.IsGradeUnlocked(Grade("Registrar")));
-        Assert.Equal(3, h.Sim.LevelOfGrade(Grade("Registrar")));
+        Assert.Equal(4, h.Sim.LevelOfGrade(Grade("Registrar")));
 
         // A grade no level names comes with its role.
-        Assert.Equal(5, h.Sim.LevelOfGrade(Grade("Consultant anaesthetist")));
+        Assert.Equal(6, h.Sim.LevelOfGrade(Grade("Consultant anaesthetist")));
 
+        // The test harness starts on the older staffed walk-in centre, so A&E is already open.
         Assert.Equal(3, h.Sim.Goals.Count);
+        Assert.True(h.Sim.Goals[0].Done);
+        Assert.All(h.Sim.Goals.Skip(1), g => Assert.False(g.Done));
+    }
+
+    [Fact]
+    public void A_new_career_starts_on_an_empty_plot_with_money_for_a_small_a_and_e()
+    {
+        var h = new SimulationHarness(type: GameType.Career, startWith: StartingHospital.EmptyBuilding);
+
+        Assert.Equal(1, h.Sim.Level);
+        Assert.Empty(h.Sim.Spaces);
+        Assert.Empty(h.Sim.Staff);
+        Assert.False(h.Sim.IsEmergencyOpen);
+        Assert.Equal(HospitalSimulation.CareerStartingBalance, h.Sim.Balance);
+
+        var open = h.Sim.Goals[0];
+        Assert.Equal(LevelGoalType.EmergencyOpen, open.Goal.Type);
+        Assert.False(open.Done);
+        Assert.StartsWith("Still needs", open.Detail);
         Assert.All(h.Sim.Goals, g => Assert.False(g.Done));
     }
 
@@ -104,9 +124,9 @@ public class ProgressionTests
     public void Reaching_a_level_opens_its_free_departments()
     {
         var h = Career();
-        Assert.True(h.Sim.RunCheat("level 4").Succeeded);
+        Assert.True(h.Sim.RunCheat("level 5").Succeeded);
 
-        Assert.Equal(4, h.Sim.Level);
+        Assert.Equal(5, h.Sim.Level);
         Assert.True(h.Sim.IsDepartmentAvailable("general_medicine"));
         Assert.True(h.Sim.IsUnlocked("general_medicine"));
         Assert.True(h.Sim.IsRoomUnlocked("medical_ward"));
@@ -140,12 +160,12 @@ public class ProgressionTests
         var h = Career(seed: 7, arrivals: true, arrivalMultiplier: 1.5);
         h.StaffToRecommended();
         h.RunUntil(() => h.Sim.Stats.DepartedTotal >= 3, TimeSpan.FromHours(12), "three patients to leave A&E");
-        var treated = h.Sim.Goals[0];
+        var treated = h.Sim.Goals[1];
         Assert.Equal(LevelGoalType.Count, treated.Goal.Type);
         Assert.True(treated.Current >= 3);
 
         h.Sim.SetLevel(2);
-        Assert.Equal(0, h.Sim.Goals[0].Current);
+        Assert.Equal(0, h.Sim.Goals[1].Current);
     }
 
     [Fact]
@@ -241,13 +261,13 @@ public class CareerGatingTests
         Assert.True(h.Sim.ExtendBuilding(new GridRect(B.X - 30, B.Y, 30, 34)).CanBuild);
 
         var resus = h.Sim.CheckRoom(h.Sim.AutoPlan("resus_bay", new GridRect(B.X - 30, B.Y + 17, 12, 9)));
-        Assert.Contains("unlocks at level 3", Assert.Single(resus.Problems));
-        Assert.Contains(h.Sim.CheckAddFloor().Problems, p => p.Contains("level 6"));
-        Assert.Contains(h.Sim.CheckUnlock("cardiology").Problems, p => p.Contains("level 8"));
+        Assert.Contains("unlocks at level 4", Assert.Single(resus.Problems));
+        Assert.Contains(h.Sim.CheckAddFloor().Problems, p => p.Contains("level 7"));
+        Assert.Contains(h.Sim.CheckUnlock("cardiology").Problems, p => p.Contains("level 10"));
         Assert.False(h.Sim.IsUnlocked("general_medicine"));
         Assert.False(h.Sim.IsUnlocked("pharmacy"));
 
-        h.Sim.SetLevel(3);
+        h.Sim.SetLevel(4);
         Assert.DoesNotContain(h.Sim.CheckRoom(h.Sim.AutoPlan("resus_bay", new GridRect(B.X - 30, B.Y + 17, 12, 9))).Problems, p => p.Contains("level"));
     }
 

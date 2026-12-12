@@ -512,6 +512,12 @@ public sealed partial class HospitalSimulation
     private void BeginDisposition(Patient patient)
     {
         var diagnosed = Database.Conditions[patient.WorkingDiagnosis!.ConditionId];
+        if (NeedsBeyondCareTransfer(patient))
+        {
+            ArrangeTransfer(patient, diagnosed, $"This hospital can't treat {patient.Condition.Name.ToLowerInvariant()} yet (it needs {patient.BeyondCare}): transferring to another hospital.");
+            return;
+        }
+
         switch (diagnosed.Disposition)
         {
             case Disposition.Discharge when diagnosed.ObserveHours is not null && StartObservation(patient, diagnosed):
@@ -573,6 +579,7 @@ public sealed partial class HospitalSimulation
         var where = ambulance is { BaySlot: null } ? " in their cubicle (the ambulance bays were full)" : string.Empty;
         patient.Log(Now, $"Handed over to the transfer crew by {nurse.Name}{where}. Left A&E at {Now:HH:mm}.");
         Notifications.Add(Now, NotificationLevel.Info, $"{patient.FullName} transferred out.", patient.Id, null, patient.Triage);
+        CountBeyondCareTransfer(patient);
         EndVisit(patient, PatientOutcome.Transferred);
         patient.Stage = PatientStage.Gone;
         if (ambulance is not null)

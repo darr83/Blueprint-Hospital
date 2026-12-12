@@ -134,7 +134,9 @@ public sealed partial class LevelBadge : Button
         }
 
         var goals = _sim.Goals;
-        var signature = $"{_sim.Level}|" + string.Join("|", goals.Select(g => $"{g.Done}{g.Detail}{g.Progress:0.00}"));
+        var beyondCare = _sim.BeyondCareToday;
+        var signature = $"{_sim.Level}|" + string.Join("|", goals.Select(g => $"{g.Done}{g.Detail}{g.Progress:0.00}"))
+                        + "|" + string.Join("|", beyondCare.Select(c => $"{c.What}{c.Patients}"));
         if (signature == _cardSignature)
         {
             return;
@@ -169,6 +171,11 @@ public sealed partial class LevelBadge : Button
         foreach (var goal in goals)
         {
             _cardBody.AddChild(GoalRow(goal));
+        }
+
+        if (beyondCare.Count > 0)
+        {
+            _cardBody.AddChild(BeyondCareBox(beyondCare));
         }
 
         var reward = next.Grant > 0 ? $"Reward: £{next.Grant:N0} and {next.Name}" : $"Reward: {next.Name}";
@@ -217,6 +224,33 @@ public sealed partial class LevelBadge : Button
         return row;
     }
 
+    /// <summary>
+    /// The amber box of patients transferred out today because the hospital can't treat them yet, by what it was
+    /// missing and the level that unlocks it, so the player can see what to work towards.
+    /// </summary>
+    private Control BeyondCareBox(IReadOnlyList<BeyondCareCount> counts)
+    {
+        var box = new PanelContainer();
+        box.AddThemeStyleboxOverride("panel", UiStyle.Box(new Color("FFF4E5"), 8, new Color("F2D7A6"), 10));
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 3);
+        var total = counts.Sum(c => c.Patients);
+        var heading = Wrapped($"Transferred out today: {total} {(total == 1 ? "patient" : "patients")}", new Color("5A3A00"), 13);
+        UiStyle.Strong(heading, 13);
+        column.AddChild(heading);
+        var reasons = counts.Take(3).Select(c =>
+        {
+            var what = c.What;
+            var when = c.Level > _sim.Level ? $"level {c.Level}"
+                : what.StartsWith("a ", StringComparison.Ordinal) || what.StartsWith("an ", StringComparison.Ordinal) ? "unlocked: build one"
+                : "unlocked: open it";
+            return $"{c.Patients} needed {what} ({when})";
+        });
+        column.AddChild(Wrapped("You can't treat them yet. " + string.Join(", ", reasons) + ".", new Color("5A3A00"), 12));
+        box.AddChild(column);
+        return box;
+    }
+
     /// <summary>The build bar icon that a goal's "Show me" opens, if building something helps.</summary>
     private string? ShowMeIcon(LevelGoal goal)
     {
@@ -230,6 +264,7 @@ public sealed partial class LevelBadge : Button
             LevelGoalType.Rooms when goal.Room is { } room => _menu.IconsWith(room).FirstOrDefault()?.Id,
             LevelGoalType.DepartmentsOpen => _menu.Icons.FirstOrDefault(i => i.Department is { } d && goal.Departments.Contains(d) && !_sim.IsDepartmentOpen(d))?.Id,
             LevelGoalType.Floors => "building",
+            LevelGoalType.EmergencyOpen => _menu.Icons.FirstOrDefault(i => i.Department == "emergency")?.Id,
             _ => null,
         };
     }
@@ -272,6 +307,25 @@ public sealed partial class LevelBadge : Button
         if (features.Count > 0)
         {
             groups.Add(("New", string.Join(", ", features)));
+        }
+
+        var tests = level.Tests.Select(t => _sim.Database.Investigations.TryGetValue(t, out var test) ? test : null).OfType<InvestigationDefinition>().ToList();
+        if (tests.Count > 0)
+        {
+            var blood = tests.Count(t => t.Category == InvestigationCategory.Blood);
+            var named = tests.Where(t => t.Category != InvestigationCategory.Blood || blood <= 2).Select(t => t.Name).ToList();
+            if (blood > 2)
+            {
+                named.Insert(0, "Blood tests");
+            }
+
+            groups.Add(("Tests", string.Join(", ", named)));
+        }
+
+        var perDay = _sim.PatientsPerDayAt(level);
+        if (perDay > 0)
+        {
+            groups.Add(("Patients", $"About {perDay:0} a day"));
         }
 
         return groups;
