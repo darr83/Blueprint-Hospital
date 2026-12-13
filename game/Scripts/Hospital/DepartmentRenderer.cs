@@ -228,18 +228,24 @@ public partial class DepartmentRenderer : Node2D
             return;
         }
 
-        // The floor colour with a subtle half-metre tile pattern: one shape with a repeating chequer
-        // texture (a tile in every other square 2.5% darker), not a square drawn for every tile.
+        // The floor colour with calm metre-square tiles. In 3D (painted flat) the floor shader lays the
+        // joints itself; in 2D one shape carries a repeating tile texture, not a square drawn for every tile.
         var points = new[] { IsoDraw.ToScreen(r.X, r.Y), IsoDraw.ToScreen(r.Right, r.Y), IsoDraw.ToScreen(r.Right, r.Bottom), IsoDraw.ToScreen(r.X, r.Bottom) };
         var uvs = new[] { new Vector2(r.X, r.Y) / 2, new Vector2(r.Right, r.Y) / 2, new Vector2(r.Right, r.Bottom) / 2, new Vector2(r.X, r.Bottom) / 2 };
+        if (Flat)
+        {
+            canvas.DrawColoredPolygon(points, colour);
+            return;
+        }
+
         canvas.DrawPolygon(points, new[] { colour, colour, colour, colour }, uvs, Chequer);
     }
 
     private static ImageTexture? _chequer;
 
     /// <summary>
-    /// Two by two tiles, 16 texels each: white tiles, every other one 1.5% darker, with a thin grey grout
-    /// line round each. It repeats across a room's floor and takes the room's colour.
+    /// One metre-square tile, 32 texels across: white with a soft, faint joint round it. It repeats across
+    /// a room's floor in 2D and takes the room's colour.
     /// </summary>
     private static ImageTexture Chequer
     {
@@ -247,16 +253,16 @@ public partial class DepartmentRenderer : Node2D
         {
             if (_chequer is null)
             {
-                const int tile = 16;
-                var image = Image.CreateEmpty(tile * 2, tile * 2, false, Image.Format.Rgba8);
-                var dark = Colors.White.Darkened(0.015f);
-                var grout = Colors.White.Darkened(0.08f);
-                for (var x = 0; x < tile * 2; x++)
+                const int size = 32;
+                var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+                var joint = Colors.White.Darkened(0.06f);
+                var soft = Colors.White.Darkened(0.025f);
+                for (var x = 0; x < size; x++)
                 {
-                    for (var y = 0; y < tile * 2; y++)
+                    for (var y = 0; y < size; y++)
                     {
-                        var edge = x % tile == 0 || y % tile == 0;
-                        image.SetPixel(x, y, edge ? grout : ((x / tile) + (y / tile)) % 2 == 0 ? dark : Colors.White);
+                        var edge = Math.Min(Math.Min(x, size - 1 - x), Math.Min(y, size - 1 - y));
+                        image.SetPixel(x, y, edge == 0 ? joint : edge == 1 ? soft : Colors.White);
                     }
                 }
 

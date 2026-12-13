@@ -88,15 +88,6 @@ public partial class GroundLayer : Node2D
             }
         }
 
-        if (Detailed)
-        {
-            // Mown stripes, three tiles wide.
-            for (var x = -margin; x < site.Width + margin; x += 6)
-            {
-                p.Rect(x, -margin, 3, site.Length + (2 * margin), new Color(GrassLight, 0.22f));
-            }
-        }
-
         // Everything laid on the ground, a row of tiles at a time.
         Runs(site, At, k => k is TileKind.Paving, (x, y, n) => p.Rect(x - 0.01, y - 0.01, n + 0.02, 1.02, Paving));
         Runs(site, At, k => k is TileKind.Road, (x, y, n) => p.Rect(x - 0.01, y - 0.01, n + 0.02, 1.02, Asphalt));
@@ -106,20 +97,23 @@ public partial class GroundLayer : Node2D
 
         if (Detailed)
         {
-            // Paving slabs: two tiles square, every other course staggered.
+            // Block paving like the 3D grounds: small blocks in stretcher bond, courses 0.4 tiles deep.
             Runs(site, At, k => k is TileKind.Paving, (x, y, n) =>
             {
-                if (y % 2 == 0)
+                var joint = new Color(PavingJoint, 0.6f);
+                for (var course = (int)Math.Floor(y / 0.4); course * 0.4 < y + 1; course++)
                 {
-                    p.Line(x, y, x + n, y, PavingJoint, 0.05);
-                }
-
-                var stagger = (y / 2) % 2;
-                for (var jx = x; jx < x + n; jx++)
-                {
-                    if ((jx + stagger) % 2 == 0)
+                    var top = Math.Max(y, course * 0.4);
+                    var bottom = Math.Min(y + 1, (course + 1) * 0.4);
+                    if (top == course * 0.4)
                     {
-                        p.Line(jx, y, jx, y + 1, PavingJoint, 0.05);
+                        p.Line(x, top, x + n, top, joint, 0.03);
+                    }
+
+                    var offset = course % 2 == 0 ? 0 : 0.4;
+                    for (var jx = (Math.Ceiling((x - offset) / 0.8) * 0.8) + offset; jx < x + n; jx += 0.8)
+                    {
+                        p.Line(jx, top, jx, bottom, joint, 0.03);
                     }
                 }
             });

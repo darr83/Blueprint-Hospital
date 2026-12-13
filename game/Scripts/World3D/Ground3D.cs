@@ -14,6 +14,16 @@ public partial class Ground3D : Node3D
 {
     private HospitalSimulation _sim = null!;
 
+    // Ground kinds for the ground shader (outside the SurfaceKind range the other shaders use).
+    private const int GroundGrass = 20;
+    private const int GroundTarmac = 21;
+    private const int GroundPaving = 22;
+    private const int GroundScreed = 23;
+
+    private static ShaderMaterial? _material;
+
+    private static ShaderMaterial Material => _material ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/ground.gdshader") };
+
     public void Initialise(HospitalSimulation simulation) => _sim = simulation;
 
     public void Rebuild()
@@ -25,12 +35,24 @@ public partial class Ground3D : Node3D
 
         var site = _sim.Site;
         var ground = new MeshBatch();
+        // Each tile's plain colour; the ground shader lays soft grass, tarmac grain, block paving and screed
+        // joints over it in world space, so nothing looks tiled. The kind of ground rides in UV.x.
         foreach (var tile in site.Bounds.Tiles())
         {
-            ground.Floor(tile.X, tile.Y, 1, 1, 0, SiteRenderer.TileColour(site, tile));
+            ground.Kind = (SurfaceKind)(site[tile] switch
+            {
+                TileKind.Grass => GroundGrass,
+                TileKind.Road or TileKind.Parking or TileKind.TaxiRank or TileKind.AmbulanceBay => GroundTarmac,
+                TileKind.Paving => GroundPaving,
+                _ => GroundScreed,
+            });
+            ground.Floor(tile.X, tile.Y, 1, 1, 0, SiteRenderer.SmoothTileColour(site, tile));
         }
 
-        ground.AddTo(this, shadow: false);
+        if (ground.AddTo(this, shadow: false) is { } mesh)
+        {
+            mesh.MaterialOverride = Material;
+        }
 
         var marks = new MeshBatch();
         if (IsoDraw.ViewFloor == 0)

@@ -161,7 +161,7 @@ public partial class HospitalScene : Node2D
             _view3D = new BlueprintHospital.World3D.View3D { Name = "World3D" };
             AddChild(_view3D);
             _view3D.Initialise(this, _session.Simulation, _world);
-            _view3D.ShowGrid = _showGrid;
+            _view3D.ShowGrid = GridVisible;
 
             // The 3D world straight from above, with everyone marked by a circle: used while the site is planned.
             _plan = new PlanLayer { Name = "Plan", Visible = false };
@@ -175,7 +175,7 @@ public partial class HospitalScene : Node2D
             _view = new BlueprintHospital.TopDown.TopDownView { Name = "TopDown" };
             AddChild(_view);
             _view.Initialise(_session.Simulation, _world);
-            _view.ShowGrid = _showGrid;
+            _view.ShowGrid = GridVisible;
 
             // Outline of the selected room, on the floor under everything standing on it.
             _view.FloorSlot.AddChild(_highlight);
@@ -379,6 +379,7 @@ public partial class HospitalScene : Node2D
 
         Mode = mode;
         _hud.Mode = mode;
+        ApplyGrid();
         _build.Cancel();
         ClearSelection();
         _hud.HideRightPanels();
@@ -1178,16 +1179,23 @@ public partial class HospitalScene : Node2D
     private void ToggleGrid()
     {
         _showGrid = !_showGrid;
+        ApplyGrid();
+        _hud.SetGridShown(_showGrid);
+    }
+
+    /// <summary>The building grid shows only in Build mode (and only when it is switched on), so floors stay clean in play.</summary>
+    private bool GridVisible => _showGrid && Mode == GameMode.Build;
+
+    private void ApplyGrid()
+    {
         if (_view is not null)
         {
-            _view.ShowGrid = _showGrid;
+            _view.ShowGrid = GridVisible;
         }
-        else
+        else if (_view3D is not null)
         {
-            _view3D!.ShowGrid = _showGrid;
+            _view3D.ShowGrid = GridVisible;
         }
-
-        _hud.SetGridShown(_showGrid);
     }
 
     /// <summary>Shows or hides everyone's walking route (the selected person's always shows).</summary>

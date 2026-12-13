@@ -717,8 +717,23 @@ public partial class Outside3D : Node3D
 
     private static void HedgeBlock(MeshBatch m, double x, double y, double w, double l)
     {
-        m.Block(x, y, w, l, 0.62f, Hedge);
-        m.Block(x + 0.08, y + 0.08, w - 0.16, l - 0.16, 0.1f, Hedge.Lightened(0.08f), 0.62f);
+        // A leafy hedge: a soft body with rounded clumps along the top in two greens.
+        var kind = m.Kind;
+        m.Kind = SurfaceKind.Fabric;
+        var rng = new Random((int)((x * 7919) + (y * 104729)));
+        m.Block(x + 0.05, y + 0.05, w - 0.1, l - 0.1, 0.5f, Hedge.Darkened(0.12f));
+        var along = w >= l;
+        var len = along ? w : l;
+        var thick = (float)(along ? l : w);
+        for (var s = 0.3; s < len - 0.1; s += 0.42)
+        {
+            var c = along ? new Vector3((float)(x + s), 0.5f, (float)(y + (l / 2))) : new Vector3((float)(x + (w / 2)), 0.5f, (float)(y + s));
+            var r = 0.38f + (float)(rng.NextDouble() * 0.12);
+            var tone = rng.NextDouble() < 0.5 ? Hedge : Hedge.Lightened(0.1f);
+            m.Ball(c, along ? new Vector3(r * 1.5f, r * 1.1f, thick * 0.95f) : new Vector3(thick * 0.95f, r * 1.1f, r * 1.5f), tone);
+        }
+
+        m.Kind = kind;
     }
 
     /// <summary>The white wheelchair symbol, about 2.4 tiles across, its top towards the building (away from the road).</summary>
