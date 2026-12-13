@@ -96,5 +96,19 @@
     "patient_description": "My leg is swelling up tight and the pain is getting worse, not better.",
     "body_system": "musculoskeletal",
     "is_red_flag": true
+  },
+  {
+    "id": "loss_of_smell",
+    "name": "Lost sense of smell",
+    "patient_description": "I can't smell or taste anything any more.",
+    "body_system": "general",
+    "is_red_flag": false
+  },
+  {
+    "id": "coughing_fits",
+    "name": "Coughing fits",
+    "patient_description": "They cough and cough until they go red, then gasp in with a whoop.",
+    "body_system": "respiratory",
+    "is_red_flag": false
   }
 ]

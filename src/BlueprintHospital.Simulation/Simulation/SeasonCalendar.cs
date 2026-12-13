@@ -23,6 +23,12 @@ public sealed class SeasonCalendar(SeasonProfile profile, int seed)
 
     public int Seed { get; } = seed;
 
+    /// <summary>Which waves count (epidemics only come when the game's swings allow them). All by default.</summary>
+    public Func<SeasonWave, bool> Includes { get; set; } = _ => true;
+
+    /// <summary>The waves that count in this game.</summary>
+    public IEnumerable<SeasonWave> Waves => Profile.Waves.Where(w => Includes(w));
+
     public static Season SeasonOf(DateTime date) => date.Month switch
     {
         12 or 1 or 2 => Season.Winter,
@@ -43,7 +49,7 @@ public sealed class SeasonCalendar(SeasonProfile profile, int seed)
     public double Volume(DateTime date)
     {
         var volume = Monthly(date, m => Profile.Months[m].Volume);
-        foreach (var wave in Profile.Waves)
+        foreach (var wave in Waves)
         {
             volume *= 1 + (wave.ExtraVolume * WaveLevel(wave, date));
         }
@@ -55,7 +61,7 @@ public sealed class SeasonCalendar(SeasonProfile profile, int seed)
     public double ConditionWeight(string conditionId, DateTime date)
     {
         var weight = Profile.ConditionMonths.TryGetValue(conditionId, out var months) ? Monthly(date, m => months[m]) : 1;
-        foreach (var wave in Profile.Waves)
+        foreach (var wave in Waves)
         {
             if (wave.Conditions.TryGetValue(conditionId, out var peak))
             {
@@ -119,6 +125,13 @@ public sealed class SeasonCalendar(SeasonProfile profile, int seed)
         var random = new Core.GameRandom(Hash(wave.Id, year));
         var start = earliest.AddDays(Math.Round(random.NextDouble() * (latest - earliest).TotalDays));
         var strength = wave.Strength[0] + (random.NextDouble() * (wave.Strength[1] - wave.Strength[0]));
+
+        // Some outbreaks skip years. A separate roll, so waves that come every year keep the dates they always had.
+        if (wave.Chance < 1 && new Core.GameRandom(Hash(wave.Id + "#year", year)).NextDouble() >= wave.Chance)
+        {
+            strength = 0;
+        }
+
         return (start, strength);
     }
 

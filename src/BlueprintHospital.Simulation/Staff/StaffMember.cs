@@ -192,6 +192,12 @@ public sealed class StaffMember : Agent
     /// <summary>The team they are on: days (08:00 to 20:00) or nights (20:00 to 08:00).</summary>
     public StaffShift Shift { get; set; } = StaffShift.Day;
 
+    /// <summary>Bank or agency staff leave at this time (null for the hospital's own staff).</summary>
+    public DateTime? TemporaryUntil { get; set; }
+
+    /// <summary>"bank" or "agency" for temporary staff.</summary>
+    public string? TemporaryKind { get; set; }
+
     /// <summary>Breaks planned for the shift they are on (or about to start), earliest first.</summary>
     public List<PlannedBreak> Breaks { get; } = new();
 

@@ -6,6 +6,9 @@ namespace BlueprintHospital.Simulation.Simulation;
 /// <summary>One day's weather.</summary>
 public sealed record DayWeather(DateTime Date, Sky Sky, double High, double Low, bool Icy, bool SnowLying, bool Heatwave)
 {
+    /// <summary>The name of the extreme weather, if any ("Storm Elin", "Beast from the East").</summary>
+    public string? Named { get; init; }
+
     /// <summary>Frost on the ground in the morning.</summary>
     public bool Frost => Low <= 0;
 
@@ -38,7 +41,7 @@ public sealed record DayWeather(DateTime Date, Sky Sky, double High, double Low,
             sky += ", icy";
         }
 
-        return $"{sky}, {High:0}°C";
+        return Named is { } named ? $"{named}: {sky.ToLowerInvariant()}, {High:0}°C" : $"{sky}, {High:0}°C";
     }
 
     /// <summary>A few words for the top bar, e.g. "Rain 9°C", "Icy -1°C" or "Heatwave 29°C".</summary>
@@ -57,6 +60,11 @@ public sealed record DayWeather(DateTime Date, Sky Sky, double High, double Low,
                 Sky.Fog => "Fog",
                 _ => "Storms",
             };
+        if (Named is { } named && named.StartsWith("Storm ", StringComparison.Ordinal))
+        {
+            word = named;
+        }
+
         return $"{word} {High:0}°C";
     }
 

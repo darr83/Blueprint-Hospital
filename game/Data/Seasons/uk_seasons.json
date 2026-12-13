@@ -4,6 +4,7 @@
 // and die away over fall_days. conditions = how much commoner at the peak of a typical year; extra_volume = how many more people come in.
 // months[].temperature: average low and high (°C); months[].sky: how often each sky comes (rain falls as snow when cold enough).
 // weather_effects: what each kind of weather does: volume (how many come in) and conditions (how much commoner each illness is).
+// waves[].kind: "yearly" (comes every winter with seasons) or "epidemic" (only when the game's swings allow); chance = how many years in a hundred it comes; news = the headline while it is going round.
 [
   {
     "id": "uk",
@@ -749,10 +750,10 @@
         "rise_days": 32,
         "fall_days": 55,
         "strength": [
-          0.4,
-          1.6
+          0.3,
+          1.9
         ],
-        "extra_volume": 0.07,
+        "extra_volume": 0.09,
         "conditions": {
           "influenza": 7,
           "community_acquired_pneumonia": 1.6,
@@ -761,7 +762,8 @@
           "fall_older_person": 1.1,
           "childhood_pneumonia": 1.3,
           "septic_shock": 1.15
-        }
+        },
+        "news": "Flu cases climbing across the region: GPs and A&E departments under pressure"
       },
       {
         "id": "rsv",
@@ -774,12 +776,13 @@
           0.6,
           1.4
         ],
-        "extra_volume": 0.02,
+        "extra_volume": 0.05,
         "conditions": {
           "bronchiolitis": 5,
           "viral_wheeze": 1.5,
           "childhood_pneumonia": 1.3
-        }
+        },
+        "news": "RSV season: children's wards filling with babies with bronchiolitis"
       },
       {
         "id": "norovirus",
@@ -792,10 +795,134 @@
           0.5,
           1.4
         ],
-        "extra_volume": 0.02,
+        "extra_volume": 0.04,
         "conditions": {
           "gastroenteritis": 2.2,
           "dehydration_gastroenteritis": 1.8
+        },
+        "news": "Norovirus going round: hospitals ask visitors with sickness to stay away"
+      },
+      {
+        "id": "strep_a",
+        "name": "Strep A",
+        "kind": "epidemic",
+        "chance": 0.35,
+        "earliest_start": "11-01",
+        "latest_start": "02-15",
+        "rise_days": 18,
+        "fall_days": 30,
+        "strength": [
+          0.6,
+          1.8
+        ],
+        "extra_volume": 0.06,
+        "news": "Strep A cases climbing: parents told to watch for scarlet fever",
+        "conditions": {
+          "scarlet_fever": 35,
+          "tonsillitis": 2,
+          "paediatric_sepsis": 1.5
+        }
+      },
+      {
+        "id": "measles",
+        "name": "Measles",
+        "kind": "epidemic",
+        "chance": 0.25,
+        "earliest_start": "01-15",
+        "latest_start": "05-31",
+        "rise_days": 25,
+        "fall_days": 40,
+        "strength": [
+          0.6,
+          1.6
+        ],
+        "extra_volume": 0.04,
+        "news": "Measles outbreak in local schools: catch-up jabs urged",
+        "conditions": {
+          "measles": 40,
+          "childhood_pneumonia": 1.3,
+          "febrile_convulsion": 1.3
+        }
+      },
+      {
+        "id": "whooping_cough",
+        "name": "Whooping cough",
+        "kind": "epidemic",
+        "chance": 0.25,
+        "earliest_start": "03-01",
+        "latest_start": "08-31",
+        "rise_days": 30,
+        "fall_days": 60,
+        "strength": [
+          0.6,
+          1.5
+        ],
+        "extra_volume": 0.02,
+        "news": "Whooping cough cases at a ten-year high: pregnant women urged to get vaccinated",
+        "conditions": {
+          "whooping_cough": 30
+        }
+      },
+      {
+        "id": "covid",
+        "name": "COVID-19",
+        "kind": "epidemic",
+        "chance": 0.6,
+        "earliest_start": "08-15",
+        "latest_start": "12-31",
+        "rise_days": 21,
+        "fall_days": 35,
+        "strength": [
+          0.5,
+          1.8
+        ],
+        "extra_volume": 0.14,
+        "news": "New COVID variant spreading fast: cases up sharply this week",
+        "conditions": {
+          "covid19": 40,
+          "community_acquired_pneumonia": 1.4,
+          "fall_older_person": 1.1,
+          "acute_heart_failure": 1.1
+        }
+      },
+      {
+        "id": "hand_foot_mouth",
+        "name": "Hand, foot and mouth",
+        "kind": "epidemic",
+        "chance": 0.5,
+        "earliest_start": "06-01",
+        "latest_start": "09-15",
+        "rise_days": 20,
+        "fall_days": 30,
+        "strength": [
+          0.6,
+          1.5
+        ],
+        "extra_volume": 0.03,
+        "news": "Hand, foot and mouth going round nurseries",
+        "conditions": {
+          "hand_foot_mouth": 35,
+          "dehydration_gastroenteritis": 1.3
+        }
+      },
+      {
+        "id": "legionnaires",
+        "name": "Legionnaires' disease",
+        "kind": "epidemic",
+        "chance": 0.15,
+        "earliest_start": "06-15",
+        "latest_start": "09-15",
+        "rise_days": 7,
+        "fall_days": 21,
+        "strength": [
+          0.7,
+          1.5
+        ],
+        "extra_volume": 0.03,
+        "news": "Legionnaires' cases linked to a cooling tower in town",
+        "conditions": {
+          "legionnaires_disease": 45,
+          "community_acquired_pneumonia": 1.2
         }
       }
     ],

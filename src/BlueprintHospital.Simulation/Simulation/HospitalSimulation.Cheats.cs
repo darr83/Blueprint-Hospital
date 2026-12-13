@@ -27,6 +27,8 @@ public sealed partial class HospitalSimulation
         "weather <kind>   today's weather (clear, sunny, cloudy, rain, heavy_rain, fog, storm, snow, ice, heatwave, or off for the forecast)",
         "norovirus [ward] norovirus on a ward (norovirus close closes the busiest ward now, norovirus off clears it)",
         "complaint [kind] a patient complaint now (concern, formal or serious)",
+        "swings <kind>    how much patient numbers swing (steady, realistic, big, wild, level)",
+        "shock <kind>     a storm, heatwave or shock from today (shock list for the kinds)",
         "help             list the commands",
     };
 
@@ -76,6 +78,12 @@ public sealed partial class HospitalSimulation
 
             case "weather":
                 return WeatherCheat(words.Length == 2 ? words[1].ToLowerInvariant() : string.Empty);
+
+            case "swings":
+                return SwingsCheat(words.Length == 2 ? words[1].ToLowerInvariant() : string.Empty);
+
+            case "shock":
+                return ShockCheat(words.Length == 2 ? words[1].ToLowerInvariant() : string.Empty);
 
             case "complaint":
             {

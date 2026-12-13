@@ -7,6 +7,7 @@
 // Goal types: count, share_at_least, average_at_most, rooms, departments_open, profitable_days, floors, emergency_open.
 // Goal stats are the Stats screen's keys, e.g. ae.departed, ae.within_4h, services.scans, incidents.handled.
 // scripted_incident: a major incident declared once on the level (hours after reaching it, once there is a resus bay).
+// swings: how much patient numbers swing from day to day from this level on (gentle, realistic, big). epidemics/shocks: outbreaks beyond winter bugs, extreme weather and shocks.
 [
   {
     "id": "level_1",
@@ -15,6 +16,7 @@
     "description": "An empty plot. Build a small A&E for adults who walk in with minor problems: a waiting room, triage and minors cubicles, then hire a receptionist, nurses and doctors.",
     "grant": 0,
     "arrival_rate": 1.49,
+    "swings": "gentle",
     "departments": ["emergency", "facilities"],
     "rooms": ["extend_building", "corridor", "open_area", "decorations", "decorate", "waiting_room", "waiting_desk", "waiting_doors", "waiting_chairs", "triage_room", "minors_cubicle", "minors_room", "nurses_station", "doctors_office", "staff_room", "public_toilets", "vending_point"],
     "staff": ["receptionist", "nurse", "doctor"],
@@ -90,7 +92,7 @@
     "staff": ["cleaner"],
     "grades": ["Band 7 nurse"],
     "features": ["ambulances", "amber_patients", "spills"],
-    "tests": ["full_blood_count", "c_reactive_protein", "urea_electrolytes", "troponin", "d_dimer", "liver_function_tests", "lipase", "nt_pro_bnp", "venous_blood_gas", "blood_ketones", "paracetamol_level", "blood_cultures", "clotting_screen", "viral_swab", "joint_aspiration"],
+    "tests": ["full_blood_count", "c_reactive_protein", "urea_electrolytes", "troponin", "d_dimer", "liver_function_tests", "lipase", "nt_pro_bnp", "venous_blood_gas", "blood_ketones", "paracetamol_level", "blood_cultures", "clotting_screen", "viral_swab", "covid_swab", "joint_aspiration"],
     "goals": [
       {
         "type": "count",
@@ -127,6 +129,7 @@
     "description": "The sickest (red) patients and cardiac arrests now come to you. Build a resus bay and keep a resus trolley ready.",
     "grant": 150000,
     "arrival_rate": 2.83,
+    "swings": "realistic",
     "departments": [],
     "rooms": ["resus_bay", "resus_trolleys", "helipad"],
     "staff": [],
@@ -260,11 +263,12 @@
     "description": "Open intensive care and high dependency beds for the sickest patients.",
     "grant": 300000,
     "arrival_rate": 4.17,
+    "swings": "big",
     "departments": ["critical_care"],
     "rooms": ["intensive_care_unit", "high_dependency_unit", "outreach_office"],
     "staff": ["outreach_nurse"],
     "grades": [],
-    "features": [],
+    "features": ["epidemics", "shocks"],
     "tests": [],
     "goals": [
       {

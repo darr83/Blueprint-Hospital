@@ -129,6 +129,12 @@ public partial class MainHUD : CanvasLayer
     /// <summary>The top bar's hospital pressure badge (1 steady to 4 critical); opens the Calendar.</summary>
     public Button PressureBadge { get; } = new() { Name = "PressureBadge", FocusMode = Control.FocusModeEnum.None };
 
+    /// <summary>The top bar's "how busy today is" badge (Quiet 0.8×, Very busy 1.7×); opens the Calendar and its surge actions.</summary>
+    public Button DemandBadge { get; } = new() { Name = "DemandBadge", FocusMode = Control.FocusModeEnum.None };
+
+    /// <summary>The news strip under the top bar: storms, outbreaks, the hospital next door on divert.</summary>
+    public NewsTicker News { get; } = new() { Name = "News" };
+
     /// <summary>The hospital's star rating and complaints waiting for a reply; opens Patient feedback (L).</summary>
     public Button RatingBadge { get; } = new() { Name = "RatingBadge", FocusMode = Control.FocusModeEnum.None };
 
@@ -375,6 +381,7 @@ public partial class MainHUD : CanvasLayer
         root.AddChild(BuildPickTag());
         root.AddChild(BuildTopBar());
         root.AddChild(BuildNav());
+        root.AddChild(BuildNewsTicker());
         root.AddChild(BuildHoverPanel());
         root.AddChild(BuildMapControls());
 
@@ -579,6 +586,20 @@ public partial class MainHUD : CanvasLayer
         Build.Open(iconId);
     }
 
+    /// <summary>The news strip: centred over the map, just under the top bar, out of the way of the side columns.</summary>
+    private Control BuildNewsTicker()
+    {
+        News.Initialise(_session.Simulation);
+        News.Clicked += ToggleCalendar;
+        News.AnchorLeft = 0.5f;
+        News.AnchorRight = 0.5f;
+        News.OffsetLeft = -300 + 120;
+        News.OffsetRight = 300 + 120;
+        News.OffsetTop = TopBarHeight + 8;
+        News.OffsetBottom = TopBarHeight + 8 + 30;
+        return News;
+    }
+
     private Control BuildTopBar()
     {
         var bar = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
@@ -648,8 +669,8 @@ public partial class MainHUD : CanvasLayer
             row.AddChild(Level);
         }
 
-        // The season and the pressure badge: both open the Calendar (K).
-        foreach (var pill in new[] { SeasonPill, PressureBadge })
+        // The season, how busy today is and the pressure badge: all open the Calendar (K).
+        foreach (var pill in new[] { SeasonPill, DemandBadge, PressureBadge })
         {
             pill.ThemeTypeVariation = UiStyle.Secondary;
             pill.CustomMinimumSize = new Vector2(0, 40);
@@ -1093,7 +1114,8 @@ public partial class MainHUD : CanvasLayer
                 text += $" · {weather.Brief()}";
             }
 
-            if (sim.EventsNow.FirstOrDefault(d => d.Event.Show) is { } happening)
+            // Storms and snow weeks already show in the weather.
+            if (sim.EventsNow.FirstOrDefault(d => d.Event.Show && d.Event.Weather.Length == 0) is { } happening)
             {
                 text += $" · {happening.Event.Name}";
             }
@@ -1112,6 +1134,7 @@ public partial class MainHUD : CanvasLayer
         SeasonPill.TooltipText = tip;
 
         RefreshRating(sim);
+        RefreshDemand(sim);
         var pressure = sim.Pressure;
         PressureBadge.Text = $"Pressure {pressure.Level}";
         PressureBadge.TooltipText = $"Hospital pressure {pressure.Level} of 4: {pressure.Name}."
@@ -1121,6 +1144,31 @@ public partial class MainHUD : CanvasLayer
         foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
         {
             PressureBadge.AddThemeColorOverride(state, colour);
+        }
+    }
+
+    /// <summary>How busy today is, against an ordinary day at this level: a word and the multiple, with the reasons on hover.</summary>
+    private void RefreshDemand(HospitalSimulation sim)
+    {
+        // A few times a second is plenty.
+        if (Engine.GetProcessFrames() % 20 != 0 && DemandBadge.Text.Length > 0)
+        {
+            return;
+        }
+
+        var demand = sim.DemandMultiplier(sim.Now);
+        // Short, as the top bar is full: the multiple, with an arrow when it is well off an ordinary day.
+        DemandBadge.Text = demand >= 1.2 ? $"↑ {demand:0.0}×" : demand <= 0.85 ? $"↓ {demand:0.0}×" : $"{demand:0.0}×";
+        var reasons = sim.DemandReasons();
+        var patients = sim.OrdinaryDayPatients;
+        DemandBadge.TooltipText = $"{HospitalSimulation.DemandWord(demand)}: A&E is getting {demand:0.0} times as many patients as on an ordinary day"
+            + (patients > 0 ? $" (an ordinary day here is about {patients:0} patients)" : string.Empty) + "."
+            + (reasons.Count > 0 ? "\n" + string.Join("\n", reasons.Select(r => "· " + char.ToUpperInvariant(r[0]) + r[1..])) : string.Empty)
+            + $"\nSwings: {sim.Swings.Name}. Click for the week ahead and surge actions (K)";
+        var colour = demand >= 1.6 ? UiStyle.Red : demand >= 1.2 ? UiStyle.AmberText : demand <= 0.85 ? UiStyle.Green : UiStyle.TextDark;
+        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+        {
+            DemandBadge.AddThemeColorOverride(state, colour);
         }
     }
 
