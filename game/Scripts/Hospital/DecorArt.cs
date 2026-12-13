@@ -88,23 +88,13 @@ public static class DecorArt
         {
             case FloorFinish.Standard:
             case FloorFinish.Vinyl:
-                for (var tx = Math.Floor(x); tx < right; tx++)
-                {
-                    for (var ty = Math.Floor(y); ty < bottom; ty++)
-                    {
-                        if (((int)tx + (int)ty) % 2 == 0)
-                        {
-                            Quad(Math.Max(tx, x), Math.Max(ty, y), Math.Min(tx + 1, right) - Math.Max(tx, x), Math.Min(ty + 1, bottom) - Math.Max(ty, y), colour.Darkened(finish == FloorFinish.Vinyl ? 0.035f : 0.025f));
-                        }
-                    }
-                }
-
+                // Calm floors: no per-tile chequer (the 3D floor shader lays soft metre tiles). Sheet vinyl
+                // keeps a faint welded seam every two metres.
                 if (finish == FloorFinish.Vinyl)
                 {
-                    // Welded seams every two metres.
                     for (var sx = Math.Ceiling(x / 4) * 4; sx < right; sx += 4)
                     {
-                        Line(sx, y, sx, bottom, new Color(colour.Darkened(0.15f), 0.5f));
+                        Line(sx, y, sx, bottom, new Color(colour.Darkened(0.15f), 0.35f));
                     }
                 }
 
@@ -170,11 +160,12 @@ public static class DecorArt
             {
                 var terrazzo = finish == FloorFinish.Terrazzo;
                 var size = (map(1, 0) - map(0, 0)).Length() / 45f;
-                var count = (int)(w * l * (terrazzo ? 9 : 22));
+                var count = (int)(w * l * (terrazzo ? 9 : 35));
                 var flecks = terrazzo
                     // Quiet chips close to the floor's own colour, so the finish reads as stone, not confetti.
                     ? new[] { colour.Darkened(0.16f), colour.Lightened(0.5f), colour.Darkened(0.09f), colour.Lerp(new Color("#C9A27E"), 0.3f) }
-                    : new[] { colour.Darkened(0.35f), colour.Lightened(0.45f), colour.Darkened(0.2f) };
+                    // Safety vinyl: fine, quiet grit close to the floor's colour, not dark dots.
+                    : new[] { colour.Darkened(0.12f), colour.Lightened(0.3f), colour.Darkened(0.07f) };
                 // Thousands of flecks in a big room: drawn as small hexagons in one batch, not a
                 // separately drawn circle each, so the floor costs little to draw every frame.
                 var points = new Vector2[count * 7];
@@ -183,7 +174,7 @@ public static class DecorArt
                 for (var i = 0; i < count; i++)
                 {
                     var p = map(x + (rng.NextDouble() * w), y + (rng.NextDouble() * l));
-                    var r = (terrazzo ? 0.9f + (float)(rng.NextDouble() * 1.8) : 0.8f + (float)(rng.NextDouble() * 0.7)) * size;
+                    var r = (terrazzo ? 0.9f + (float)(rng.NextDouble() * 1.8) : 0.8f + (float)(rng.NextDouble() * 0.7)) * size * (terrazzo ? 1f : 0.6f);
                     var fleck = flecks[rng.Next(flecks.Length)];
                     var at = i * 7;
                     points[at] = p;
@@ -223,25 +214,13 @@ public static class DecorArt
 
             case FloorFinish.CarpetTiles:
             {
-                var pile = new Color(colour.Darkened(0.3f), 0.35f);
                 for (var tx = x; tx < right; tx++)
                 {
                     for (var ty = y; ty < bottom; ty++)
                     {
-                        var (tw, tl) = (Math.Min(1, right - tx), Math.Min(1, bottom - ty));
+                        // A gentle turn between tiles, no pile stripes, so carpet reads calm from above.
                         var turned = ((int)Math.Floor(tx) + (int)Math.Floor(ty)) % 2 == 0;
-                        Quad(tx, ty, tw, tl, turned ? colour : colour.Darkened(0.06f));
-                        for (var t = 0.2; t < 1; t += 0.2)
-                        {
-                            if (turned && t < tw)
-                            {
-                                Line(tx + t, ty + 0.05, tx + t, ty + tl - 0.05, pile);
-                            }
-                            else if (!turned && t < tl)
-                            {
-                                Line(tx + 0.05, ty + t, tx + tw - 0.05, ty + t, pile);
-                            }
-                        }
+                        Quad(tx, ty, Math.Min(1, right - tx), Math.Min(1, bottom - ty), turned ? colour : colour.Darkened(0.025f));
                     }
                 }
 

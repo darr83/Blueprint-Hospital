@@ -104,6 +104,18 @@ public partial class SiteRenderer : Node2D
     public static readonly Color UpperFloorSlab = new("#C6C8C5");
 
     /// <summary>The colour the ground is painted at a tile (as today's weather leaves it), with a little variation so large areas don't look flat.</summary>
+    /// <summary>The tile's plain colour for the 3D grounds, with no per-tile noise (the ground shader adds the texture).</summary>
+    public static Color SmoothTileColour(SiteMap site, GridCoord tile)
+    {
+        var kind = site[tile];
+        return kind switch
+        {
+            TileKind.Grass => WeatherLook.Grass(GroundColours[kind]),
+            TileKind.BuildingFloor => GroundColours[kind],
+            _ => WeatherLook.Hard(GroundColours[kind], road: kind != TileKind.Paving),
+        };
+    }
+
     public static Color TileColour(SiteMap site, GridCoord tile)
     {
         var kind = site[tile];

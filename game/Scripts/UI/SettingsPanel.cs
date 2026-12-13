@@ -17,7 +17,7 @@ public partial class SettingsPanel : ModalPanel
         var surfaces = new CheckBox { Text = BlueprintHospital.Core.GameView.ThreeD ? "Surface textures on walls, floors and furniture" : "Fine detail on the grounds and floors", ButtonPressed = settings.SurfaceTextures };
         var outlines = new CheckBox { Text = "Outlines round walls, furniture and people (can shimmer when scrolling)", ButtonPressed = settings.Outlines };
         var edge = new CheckBox { Text = "Scroll the camera at screen edges", ButtonPressed = settings.EdgeScrolling };
-        var grid = new CheckBox { Text = "Show building grid when a game starts", ButtonPressed = settings.ShowGridByDefault };
+        var grid = new CheckBox { Text = "Show the building grid in Build mode", ButtonPressed = settings.ShowGridByDefault };
         AutoStaff = new CheckBox { Text = "New rooms come with their minimum staff", ButtonPressed = settings.AutoStaffNewRooms };
         Decorations = new CheckBox { Text = "Seasonal decorations (Christmas, Halloween, Easter)", ButtonPressed = settings.SeasonalDecorations };
 

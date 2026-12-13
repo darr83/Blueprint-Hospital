@@ -17,14 +17,14 @@ public partial class Walls3D : Node3D
     /// <summary>Dark slate wall tops, so every room is outlined clearly from above.</summary>
     public static readonly Color WallTop = new("#4E5D6A");
     public static readonly Color WallFace = new("#F1F3F5");
-    public static readonly Color Skirting = new("#5E6E7B");
-    public static readonly Color FrameFace = new("#A9B7C3");
+    public static readonly Color Skirting = new("#3E4A54");
+    public static readonly Color FrameFace = new("#55626D");
     public static readonly Color FrameTop = new("#C7D2DB");
-    private static readonly Color LeafFace = new("#E7D9BF");
-    private static readonly Color LeafEdge = new("#B9A27E");
-    private static readonly Color Glass = new("#A8CBDC", 0.75f);
-    private static readonly Color KickPlate = new("#B7C1C9");
-    private static readonly Color Handle = new("#7A8792");
+    private static readonly Color LeafFace = new("#D8B88A");
+    private static readonly Color LeafEdge = new("#A9844F");
+    private static readonly Color Glass = new("#9FC7DA", 0.8f);
+    private static readonly Color KickPlate = new("#C9D1D7");
+    private static readonly Color Handle = new("#4B5660");
 
     /// <summary>Brushed stainless steel for lift doors, and the darker steel surround they slide in.</summary>
     private static readonly Color LiftSteel = new("#C2CCD4");
@@ -95,7 +95,7 @@ public partial class Walls3D : Node3D
         var world = _view.World;
         var h = Height;
         const float t = (float)WorldLayer.WallThickness;
-        var skirt = Kit3D.H(6);
+        var skirt = Kit3D.H(7);
 
         var walls = new MeshBatch { Kind = SurfaceKind.Paint };
         var points = new HashSet<(int X, int Y)>();
@@ -591,12 +591,16 @@ public partial class Walls3D : Node3D
 
             var leafH = doorH - Kit3D.H(2);
             var leaf = new MeshBatch { Kind = SurfaceKind.Laminate };
+            // Oak-look leaves with lipped edges, a steel kick plate and push plate, and a tall vision panel.
             leaf.Box(new Vector3(width / 2, leafH / 2, 0), new Vector3(width, leafH, 0.07f), LeafFace);
-            leaf.Box(new Vector3(width / 2, Kit3D.H(5), 0), new Vector3(width * 0.76f, Kit3D.H(8), 0.08f), KickPlate);
+            leaf.Box(new Vector3(width / 2, Kit3D.H(7), 0), new Vector3(width * 0.88f, Kit3D.H(12), 0.08f), KickPlate);
             leaf.Box(new Vector3(width - 0.03f, leafH / 2, 0), new Vector3(0.05f, leafH, 0.075f), LeafEdge);
-            leaf.Box(new Vector3(width * 0.85f, leafH * 0.5f, 0), new Vector3(0.04f, Kit3D.H(7), 0.14f), Handle);
+            leaf.Box(new Vector3(0.03f, leafH / 2, 0), new Vector3(0.05f, leafH, 0.075f), LeafEdge);
+            leaf.Box(new Vector3(width * 0.8f, leafH * 0.52f, 0), new Vector3(0.08f, Kit3D.H(9), 0.09f), KickPlate);
+            leaf.Box(new Vector3(width * 0.8f, leafH * 0.5f, 0), new Vector3(0.035f, Kit3D.H(7), 0.15f), Handle);
+            leaf.Box(new Vector3(width * 0.4f, leafH * 0.6f, 0), new Vector3(width * 0.3f, leafH * 0.52f, 0.078f), LeafEdge.Darkened(0.2f));
             leaf.AddTo(hinge);
-            Kit3D.Box(hinge, new Vector3(width / 2, leafH * 0.71f, 0), new Vector3(width * 0.4f, leafH * 0.3f, 0.085f), Glass, Finish.Gloss, shadow: false);
+            Kit3D.Box(hinge, new Vector3(width * 0.4f, leafH * 0.6f, 0), new Vector3(width * 0.24f, leafH * 0.47f, 0.085f), Glass, Finish.Gloss, shadow: false);
             hinges[i] = hinge;
         }
 
