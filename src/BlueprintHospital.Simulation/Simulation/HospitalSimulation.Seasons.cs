@@ -12,6 +12,11 @@ public sealed record DayOutlook(DateTime Date, Season Season, double Busyness, d
 {
     /// <summary>The day's weather, if the game has seasons.</summary>
     public DayWeather? Weather { get; init; }
+
+    /// <summary>How quiet or busy it could turn out (the forecast is surer about the next day or two).</summary>
+    public double Low { get; init; } = Busyness;
+
+    public double High { get; init; } = Busyness;
 }
 
 /// <summary>The hospital pressure badge, based on the NHS's OPEL levels (1 steady to 4 critical).</summary>
@@ -62,6 +67,8 @@ public sealed partial class HospitalSimulation
         _seasonCalendar = enabled && profile is not null ? new SeasonCalendar(profile, seed) : null;
         _weather = _seasonCalendar is null ? null : new WeatherCalendar(_seasonCalendar.Profile, seed);
         SetUpEvents(seed);
+        _dayMoods.Clear();
+        ApplySwingFilters();
     }
 
     /// <summary>How much commoner an illness is today than its usual prevalence.</summary>
@@ -83,7 +90,59 @@ public sealed partial class HospitalSimulation
 
     /// <summary>The weather on a day, if this game has seasons (and so weather).</summary>
     public DayWeather? WeatherOn(DateTime date) =>
-        _weatherOverride is { } forced && forced.Date == date.Date ? forced : _weather?.On(date);
+        _weatherOverride is { } forced && forced.Date == date.Date ? forced : _weather?.On(date) is { } usual ? ExtremeWeather(usual) : null;
+
+    /// <summary>A storm, a snow week, a 40°C heatwave or a smog day on the calendar takes over the day's weather.</summary>
+    private DayWeather ExtremeWeather(DayWeather day)
+    {
+        if (!CalendarEventsActive || !ShocksActive)
+        {
+            return day;
+        }
+
+        foreach (var e in _eventCalendar!.On(day.Date).Where(d => d.Event.Weather.Length > 0))
+        {
+            var named = NameOf(e);
+            var plain = day with { Icy = false, SnowLying = false, Heatwave = false, Named = named };
+            return e.Event.Weather switch
+            {
+                "snow" => plain with { Sky = Sky.Snow, High = Math.Min(day.High, 1), Low = Math.Min(day.Low, -4), SnowLying = true, Icy = day.Low < 0 },
+                "ice" => plain with { Sky = Sky.Clear, High = Math.Min(day.High, 2), Low = Math.Min(day.Low, -5), Icy = true },
+                "extreme_heat" => plain with { Sky = Sky.Clear, High = Math.Max(day.High, 38), Low = Math.Max(day.Low, 21), Heatwave = true },
+                "storm" or "heavy_rain" => plain with { Sky = Sky.HeavyRain, High = Math.Min(day.High, 14) },
+                "thunderstorm" => plain with { Sky = Sky.Thunderstorm, High = Math.Max(day.High, 24) },
+                "smog" => plain with { Sky = Sky.Fog },
+                _ => day,
+            };
+        }
+
+        return day;
+    }
+
+    private static readonly string[] StormNames =
+    {
+        "Ashley", "Bert", "Ciarán", "Darragh", "Elin", "Fergus", "Gerrit", "Henk", "Isha", "Jocelyn", "Kathleen", "Lilian",
+        "Babet", "Conall", "Debi", "Eunice", "Franklin", "Gladys", "Herman", "Imogen", "Jan", "Kitty", "Malik", "Nelly",
+    };
+
+    /// <summary>
+    /// A name for an event day: a named storm gets a name for the year it starts in, from its start day; anything else
+    /// with "{name}" in its news gets its own name ("Beast from the East").
+    /// </summary>
+    public string? NameOf(EventDay day)
+    {
+        if (day.Event.Weather is not ("storm"))
+        {
+            return day.Event.Weather.Length > 0 ? day.Event.Name : null;
+        }
+
+        var start = StartOf(day);
+        var index = Math.Abs(unchecked((SeasonSeed * 31) + (start.Year * 367) + start.DayOfYear)) % StormNames.Length;
+        return "Storm " + StormNames[index];
+    }
+
+    /// <summary>The first day of the run of days an event day belongs to.</summary>
+    public static DateTime StartOf(EventDay day) => day.RunStart;
 
     /// <summary>Today's weather as set by the "weather" cheat, until the day is over.</summary>
     private DayWeather? _weatherOverride;
@@ -135,7 +194,7 @@ public sealed partial class HospitalSimulation
         }
 
         var effects = _seasonCalendar!.Profile.WeatherEffects;
-        foreach (var key in _weather.On(date).EffectKeys())
+        foreach (var key in WeatherOn(date)!.EffectKeys())
         {
             if (effects.TryGetValue(key, out var effect))
             {
@@ -173,16 +232,25 @@ public sealed partial class HospitalSimulation
             return new MonthOutlook(m, SeasonCalendar.SeasonOf(day), SeasonalVolume(day), ExpectedBedShare(day));
         }).ToList();
 
-    /// <summary>The days ahead, today first: busyness (1 = an average day, weekdays included) and what is going round.</summary>
-    public IReadOnlyList<DayOutlook> WeekOutlook(int days = 7)
+    /// <summary>
+    /// The days ahead, today first: busyness (1 = an ordinary day at this level, weekdays included), how quiet or busy
+    /// it could turn out, and what is going round. Storms and shocks only show once announced; the day-to-day mood is
+    /// known for today and fades into a range further ahead.
+    /// </summary>
+    public IReadOnlyList<DayOutlook> WeekOutlook(int days = 7) => AsForecast(() =>
     {
         var weekdayAverage = _arrivalProfile is { WeekdayMultipliers.Count: > 0 } p ? p.WeekdayMultipliers.Values.Average() : 1;
         var list = new List<DayOutlook>();
         for (var i = 0; i < days; i++)
         {
             var date = Now.Date.AddDays(i).AddHours(12);
-            var weekday = _arrivalProfile?.WeekdayMultipliers.GetValueOrDefault(date.DayOfWeek.ToString().ToLowerInvariant(), 1) ?? 1;
+            var weekday = (_arrivalProfile?.WeekdayMultipliers.GetValueOrDefault(date.DayOfWeek.ToString().ToLowerInvariant(), 1) ?? 1) / weekdayAverage;
             var notes = new List<string>();
+            if (CalendarEventsActive)
+            {
+                notes.AddRange(_eventCalendar!.On(date.Date).Where(d => d.Event.Show).Select(d => NameOf(d) ?? d.Event.Name).Distinct());
+            }
+
             if (SeasonsActive && WeatherOn(date) is { } weather)
             {
                 notes.AddRange(WeatherNotes(weather));
@@ -190,7 +258,7 @@ public sealed partial class HospitalSimulation
 
             if (SeasonsActive)
             {
-                foreach (var wave in _seasonCalendar!.Profile.Waves)
+                foreach (var wave in _seasonCalendar!.Waves)
                 {
                     var stage = _seasonCalendar.Stage(wave.Id, date);
                     if (stage != WaveStage.None)
@@ -200,18 +268,66 @@ public sealed partial class HospitalSimulation
                 }
             }
 
-            if (CalendarEventsActive)
+            // Events count for the hours they are on (New Year's Eve for its evening), not just at midday.
+            double calendar = 0;
+            for (var h = 0; h < 24; h++)
             {
-                notes.InsertRange(0, _eventCalendar!.On(date.Date).Where(d => d.Event.Show).Select(d => d.Event.Name).Distinct());
+                calendar += Stretch(SeasonalVolume(date.Date.AddHours(h + 0.5)));
             }
 
-            // Events count for the hours they are on (New Year's Eve for its evening), not just at midday.
-            var volume = SeasonalVolume(date) / EventVolumeAt(date) * EventDayVolume(date);
-            list.Add(new DayOutlook(date.Date, SeasonCalendar.SeasonOf(date), volume * weekday / weekdayAverage, ExpectedBedShare(date), notes) { Weather = WeatherOn(date) });
+            calendar /= 24;
+            var (centre, spread) = MoodForecast(date);
+            double Day(double z) => ClampDemand(calendar * Math.Exp(centre + (z * spread))) * weekday;
+            list.Add(new DayOutlook(date.Date, SeasonCalendar.SeasonOf(date), Day(0), ExpectedBedShare(date), notes)
+            {
+                Weather = WeatherOn(date),
+                Low = Day(-1.28),
+                High = Day(1.28),
+            });
         }
 
-        return list;
-    }
+        return (IReadOnlyList<DayOutlook>)list;
+    });
+
+    /// <summary>
+    /// The news: storms, heatwaves and shocks on now or announced, outbreaks going round and the hospital on divert,
+    /// most urgent first. The forecast's knowledge, so surprises only appear once they start.
+    /// </summary>
+    public IReadOnlyList<string> News() => AsForecast(() =>
+    {
+        var news = new List<string>();
+        if (DivertUntil is { } divert)
+        {
+            news.Add($"{HospitalNameForNews} on divert until {divert:HH:mm}: most ambulances are going elsewhere");
+        }
+
+        if (CalendarEventsActive)
+        {
+            foreach (var day in _eventCalendar!.Upcoming(Now, 4).Where(d => d.Event.News.Length > 0))
+            {
+                var on = day.Start <= Now && day.End > Now;
+                var when = on ? "now" : day.RunStart == Now.Date ? "today" : day.RunStart == Now.Date.AddDays(1) ? "tomorrow" : day.RunStart.ToString("dddd");
+                var text = day.Event.News.Replace("{name}", NameOf(day) ?? day.Event.Name).Replace("{day}", when);
+                news.Add(on ? text : $"{char.ToUpperInvariant(when[0])}{when[1..]}: {text}");
+            }
+        }
+
+        if (SeasonsActive)
+        {
+            foreach (var wave in _seasonCalendar!.Waves.Where(w => w.News.Length > 0).OrderByDescending(w => _seasonCalendar.WaveLevel(w, Now)))
+            {
+                var stage = _seasonCalendar.Stage(wave.Id, Now);
+                if (stage is WaveStage.Moderate or WaveStage.High || (stage == WaveStage.Low && _seasonCalendar.Rising(wave.Id, Now) == true))
+                {
+                    news.Add(_seasonCalendar.Rising(wave.Id, Now) == false ? $"{wave.Name} easing, but still {stage.ToString().ToLowerInvariant()}" : wave.News);
+                }
+            }
+        }
+
+        return (IReadOnlyList<string>)news;
+    });
+
+    private const string HospitalNameForNews = "Your hospital";
 
     /// <summary>What a day's weather will do to A&amp;E, in a few words.</summary>
     public static IEnumerable<string> WeatherNotes(DayWeather weather)

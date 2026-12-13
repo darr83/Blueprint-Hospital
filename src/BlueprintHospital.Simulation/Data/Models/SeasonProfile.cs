@@ -192,6 +192,24 @@ public sealed class SeasonWave
     /// <summary>At the peak of a typical year, how many more people come to A&amp;E (0.08 = 8% more).</summary>
     public double ExtraVolume { get; init; }
 
+    /// <summary>The chance it comes at all in a year (1 = every year; measles might come one year in three).</summary>
+    public double Chance { get; init; } = 1;
+
+    /// <summary>
+    /// "yearly" for the usual winter bugs (flu, RSV, norovirus), which come with seasons; "epidemic" for outbreaks
+    /// that only come when the game's swings allow them (Strep A, measles, COVID waves...).
+    /// </summary>
+    public string Kind { get; init; } = Yearly;
+
+    /// <summary>A news headline while it is going round (none if empty).</summary>
+    public string News { get; init; } = string.Empty;
+
+    public const string Yearly = "yearly";
+
+    public const string Epidemic = "epidemic";
+
+    public bool IsEpidemic => Kind == Epidemic;
+
     internal void Validate(ValidationContext context, string field)
     {
         context.RequireId(field + ".id", Id);
@@ -219,6 +237,11 @@ public sealed class SeasonWave
         }
 
         context.RequireRange(field + ".extra_volume", ExtraVolume, 0, 2);
+        context.RequireRange(field + ".chance", Chance, 0, 1);
+        if (Kind is not (Yearly or Epidemic))
+        {
+            context.Error(field + ".kind", "must be yearly or epidemic.");
+        }
     }
 
     /// <summary>Reads "MM-DD".</summary>

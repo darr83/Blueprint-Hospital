@@ -62,6 +62,38 @@ public sealed class CalendarEventDefinition : IDataRecord
     /// <summary>Whether it is listed on the Calendar (Friday and Saturday nights are not).</summary>
     public bool Show { get; init; } = true;
 
+    /// <summary>
+    /// "" for a calendar day (comes with seasons); "extreme_weather" (a named storm, a snow week, a 40°C heatwave) or
+    /// "shock" (the hospital next door on divert, a GP strike, the 111 line down), which only come when the game's swings allow.
+    /// </summary>
+    public string Kind { get; init; } = string.Empty;
+
+    /// <summary>How many days ahead the forecast and news know it is coming (0: a surprise until it starts). Calendar days are always known.</summary>
+    public int WarningDays { get; init; } = 365;
+
+    /// <summary>The weather it brings while on: snow, ice, extreme_heat, storm, heavy_rain, thunderstorm or smog ("" for none).</summary>
+    public string Weather { get; init; } = string.Empty;
+
+    /// <summary>Extra ambulances while on, as a share of the usual arrivals (0.5 = half as many again, all by ambulance).</summary>
+    public double Ambulances { get; init; }
+
+    /// <summary>
+    /// The news headline, shown when it is forecast and while it is on. "{name}" is replaced by a storm's name and
+    /// "{day}" by the day it starts ("Thursday").
+    /// </summary>
+    public string News { get; init; } = string.Empty;
+
+    public const string ExtremeWeather = "extreme_weather";
+
+    public const string Shock = "shock";
+
+    public static readonly IReadOnlySet<string> Kinds = new HashSet<string>(StringComparer.Ordinal) { "", ExtremeWeather, Shock };
+
+    public static readonly IReadOnlySet<string> WeatherKinds = new HashSet<string>(StringComparer.Ordinal) { "", "snow", "ice", "extreme_heat", "storm", "heavy_rain", "thunderstorm", "smog" };
+
+    /// <summary>A storm, a heatwave or a shock: not on the calendar, and only when the game's swings allow.</summary>
+    public bool IsSurprise => Kind.Length > 0;
+
     public static readonly IReadOnlySet<string> DecorationKinds = new HashSet<string>(StringComparer.Ordinal) { "", "christmas", "halloween", "easter" };
 
     public void Validate(ValidationContext context)
@@ -113,6 +145,18 @@ public sealed class CalendarEventDefinition : IDataRecord
             context.RequireRange($"police.{condition}", value, 0, 1);
         }
 
+        if (!Kinds.Contains(Kind))
+        {
+            context.Error("kind", "must be extreme_weather, shock or empty.");
+        }
+
+        if (!WeatherKinds.Contains(Weather))
+        {
+            context.Error("weather", $"must be one of: {string.Join(", ", WeatherKinds.Where(w => w.Length > 0))} or empty.");
+        }
+
+        context.RequireRange("warning_days", WarningDays, 0, 365);
+        context.RequireRange("ambulances", Ambulances, 0, 3);
         if (!DecorationKinds.Contains(Decorations))
         {
             context.Error("decorations", "must be christmas, halloween, easter or empty.");

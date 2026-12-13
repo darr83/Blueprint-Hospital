@@ -311,7 +311,15 @@ public sealed class StaffState
 
     /// <summary>The red-monitor patient a doctor is staying with.</summary>
     public int? BedsidePatientId { get; init; }
+
+    /// <summary>Bank or agency staff leave at this time.</summary>
+    public DateTime? TemporaryUntil { get; init; }
+
+    public string? TemporaryKind { get; init; }
 }
+
+/// <summary>Surge actions in a save.</summary>
+public sealed record SurgeState(DateTime? DivertUntil, DateTime? LastDivertDay, DateTime? LastDischargePushDay, DateTime? PostponedPlannedDay);
 
 public sealed class BreakState
 {
@@ -462,6 +470,15 @@ public sealed class PeopleState
     /// <summary>Sets when each year's flu and RSV come (left out of older saves: made from the game's seed).</summary>
     public int? SeasonSeed { get; init; }
 
+    /// <summary>How much patient numbers swing from day to day (left out of older saves: Steady, as they were).</summary>
+    public DemandSwings Swings { get; init; } = DemandSwings.Steady;
+
+    /// <summary>Sandbox: outbreaks beyond the yearly winter bugs (left out of older saves: on).</summary>
+    public bool Epidemics { get; init; } = true;
+
+    /// <summary>Surge actions in force: divert, and what has been used today.</summary>
+    public SurgeState? Surge { get; init; }
+
     public double UnpaidUpkeep { get; init; }
 
     public List<Notification> Notifications { get; init; } = new();
@@ -605,6 +622,9 @@ public sealed partial class HospitalSimulation
         WardEmergencies = WardEmergencies,
         Seasons = SeasonsEnabled,
         SeasonSeed = SeasonSeed,
+        Swings = SwingChoice,
+        Epidemics = EpidemicsChoice,
+        Surge = new SurgeState(_divertUntil, _lastDivertDay, _lastDischargePushDay, _postponedPlannedDay),
         UnpaidUpkeep = _unpaidUpkeep,
         Notifications = Notifications.Recent.Take(60).ToList(),
         NextNotificationId = Notifications.NextId,
@@ -762,7 +782,12 @@ public sealed partial class HospitalSimulation
         WardEmergencies = state.WardEmergencies;
         MajorIncidents = state.MajorIncidents;
         SetUpIncidents(state.SeasonSeed ?? _options.Seed);
+        SwingChoice = state.Swings;
+        EpidemicsChoice = state.Epidemics;
         SetUpSeasons(state.Seasons, state.SeasonSeed ?? _options.Seed);
+        (_divertUntil, _lastDivertDay, _lastDischargePushDay, _postponedPlannedDay) = state.Surge is { } surge
+            ? (surge.DivertUntil, surge.LastDivertDay, surge.LastDischargePushDay, surge.PostponedPlannedDay)
+            : ((DateTime?)null, (DateTime?)null, (DateTime?)null, (DateTime?)null);
         _unpaidUpkeep = state.UnpaidUpkeep;
         Notifications.Restore(state.Notifications, state.NextNotificationId);
         _generator.SetNextId(state.NextPatientId);
@@ -1065,6 +1090,7 @@ public sealed partial class HospitalSimulation
         Activity = m.Activity, CurrentTaskId = m.CurrentTaskId, WorkRemainingSeconds = m.WorkRemainingSeconds, BreakEndsAt = m.BreakEndsAt,
         StatusText = m.StatusText, Caseload = m.Caseload.ToList(), TasksCompleted = m.TasksCompleted, Position = PositionOf(m),
         Shift = m.Shift, HasPendingMove = m.HasPendingMove, PendingRoomId = m.PendingRoomId, AssistingTaskId = m.AssistingTaskId, BedsidePatientId = m.BedsidePatientId,
+        TemporaryUntil = m.TemporaryUntil, TemporaryKind = m.TemporaryKind,
         Breaks = m.Breaks.Select(b => new BreakState { Start = b.Start, Minutes = b.Minutes, TakenAt = b.TakenAt, Done = b.Done, Requested = b.Requested }).ToList(),
     };
 
@@ -1089,6 +1115,8 @@ public sealed partial class HospitalSimulation
         m.PendingRoomId = s.PendingRoomId;
         m.AssistingTaskId = s.AssistingTaskId;
         m.BedsidePatientId = s.BedsidePatientId;
+        m.TemporaryUntil = s.TemporaryUntil;
+        m.TemporaryKind = s.TemporaryKind;
         m.Breaks.AddRange(s.Breaks.Select(b => new PlannedBreak { Start = b.Start, Minutes = b.Minutes, TakenAt = b.TakenAt, Done = b.Done, Requested = b.Requested }));
         m.PlaceAt(new GridCoord(s.Position.X, s.Position.Y));
         return m;

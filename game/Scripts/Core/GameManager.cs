@@ -57,14 +57,14 @@ public partial class GameManager : Node
         }
     }
 
-    public void StartNewGame(string hospitalName, Simulation.Simulation.StartingHospital start = Simulation.Simulation.StartingHospital.SmallEmergency, bool unlimitedMoney = false, Simulation.Simulation.WardEmergencyFrequency wardEmergencies = Simulation.Simulation.WardEmergencyFrequency.Realistic, Simulation.Simulation.GameType type = Simulation.Simulation.GameType.Sandbox, Simulation.World.SitePlan? plan = null, bool chooseSite = false, SeasonChoice? seasons = null, double patientVolume = 1, long? startingMoney = null)
+    public void StartNewGame(string hospitalName, Simulation.Simulation.StartingHospital start = Simulation.Simulation.StartingHospital.SmallEmergency, bool unlimitedMoney = false, Simulation.Simulation.WardEmergencyFrequency wardEmergencies = Simulation.Simulation.WardEmergencyFrequency.Realistic, Simulation.Simulation.GameType type = Simulation.Simulation.GameType.Sandbox, Simulation.World.SitePlan? plan = null, bool chooseSite = false, SeasonChoice? seasons = null, double patientVolume = 1, long? startingMoney = null, Simulation.Simulation.DemandSwings swings = Simulation.Simulation.DemandSwings.Big, bool epidemics = true)
     {
         if (Database is null)
         {
             return;
         }
 
-        var sandbox = new SandboxChoice(patientVolume, startingMoney);
+        var sandbox = new SandboxChoice(patientVolume, startingMoney, swings, epidemics);
         Session = GameSession.CreateNew(Database, hospitalName, start, unlimitedMoney, wardEmergencies, type, plan, seasons, sandbox);
         SitePlanning = chooseSite ? new NewGameChoices(hospitalName, start, unlimitedMoney, wardEmergencies, type, seasons ?? SeasonChoice.Default, sandbox) : null;
         SitePlanStep = Hospital.SitePlanStep.MainEntrance;
@@ -133,10 +133,10 @@ public partial class GameManager : Node
     /// Starts a Sandbox game from the example hospital (the New Game "Ready-made 3-floor hospital" choice), with the
     /// player's choice of patients a day and money.
     /// </summary>
-    public void LoadExampleHospital(double patientVolume, long? startingMoney, bool unlimitedMoney)
+    public void LoadExampleHospital(double patientVolume, long? startingMoney, bool unlimitedMoney, Simulation.Simulation.DemandSwings swings = Simulation.Simulation.DemandSwings.Big, bool epidemics = true)
     {
         LoadExampleHospital();
-        Session?.Simulation.ApplySandboxChoices(patientVolume, startingMoney, unlimitedMoney);
+        Session?.Simulation.ApplySandboxChoices(patientVolume, startingMoney, unlimitedMoney, swings, epidemics);
     }
 
     /// <summary>Loads the example hospital: three floors, every department, fully staffed.</summary>

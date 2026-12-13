@@ -23,11 +23,16 @@ public sealed partial class HospitalSimulation
     public double PatientVolume { get; set; } = 1;
 
     /// <summary>Applies a Sandbox game's New Game choices to a hospital loaded ready-made (the example hospital).</summary>
-    public void ApplySandboxChoices(double patientVolume, long? startingMoney, bool unlimitedMoney)
+    public void ApplySandboxChoices(double patientVolume, long? startingMoney, bool unlimitedMoney, DemandSwings? swings = null, bool? epidemics = null)
     {
         if (IsCareer || IsTutorial)
         {
             return;
+        }
+
+        if (swings is not null || epidemics is not null)
+        {
+            SetUpSwings(swings ?? SwingChoice, epidemics ?? EpidemicsChoice);
         }
 
         PatientVolume = patientVolume > 0 ? patientVolume : 1;

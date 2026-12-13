@@ -1073,11 +1073,17 @@ public partial class SmokeTest : Node
                 Check(hospital.Hud.SeasonPill.Text.StartsWith("Spring", System.StringComparison.Ordinal), $"The season pill says '{hospital.Hud.SeasonPill.Text}' in {hospital.Session.Clock.Now:MMMM}.");
                 Check(hospital.Hud.PressureBadge.Text.StartsWith("Pressure ", System.StringComparison.Ordinal), "The pressure badge is missing.");
                 Check(hospital.Session.Simulation.WeekOutlook().Count == 7, "The week ahead should have seven days.");
+                Check(hospital.Hud.DemandBadge.Text.Contains('×'), $"The how-busy badge says '{hospital.Hud.DemandBadge.Text}'.");
+                Check(hospital.Session.Simulation.SurgeOptions().Count == 5, "The Calendar should offer five surge actions.");
+                Check(hospital.Session.Simulation.TakeSurgeAction(Simulation.Simulation.SurgeAction.AmbulanceDivert), "Asking for a divert failed.");
+                hospital.Hud.News.Refresh();
+                hospital.Hud.Calendar.Refresh();
                 _frame = 0;
                 _stage = Stage.Calendar;
                 break;
 
             case Stage.Calendar when scene is HospitalScene hospital && _frame >= 10:
+                Check(hospital.Hud.News.Visible && hospital.Hud.News.Headline.Contains("divert", System.StringComparison.Ordinal), $"The news strip should say the hospital is on divert, not '{hospital.Hud.News.Headline}'.");
                 Screenshot("08a_calendar");
                 if (hospital.Session.Simulation.SeasonsActive)
                 {

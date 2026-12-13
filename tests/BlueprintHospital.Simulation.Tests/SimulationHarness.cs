@@ -11,7 +11,7 @@ internal sealed class SimulationHarness
 {
     private static GameDatabase? _database;
 
-    public SimulationHarness(int seed = 1234, bool arrivals = false, DateTime? start = null, double arrivalMultiplier = 1.0, StartingHospital startWith = StartingHospital.SmallEmergency, bool waitingRoom = true, GameType type = GameType.Sandbox, SitePlan? plan = null, bool lively = true, bool seasons = false, MajorIncidentFrequency incidents = MajorIncidentFrequency.Off)
+    public SimulationHarness(int seed = 1234, bool arrivals = false, DateTime? start = null, double arrivalMultiplier = 1.0, StartingHospital startWith = StartingHospital.SmallEmergency, bool waitingRoom = true, GameType type = GameType.Sandbox, SitePlan? plan = null, bool lively = true, bool seasons = false, MajorIncidentFrequency incidents = MajorIncidentFrequency.Off, DemandSwings swings = DemandSwings.Steady, bool epidemics = true)
     {
         Database = _database ??= GameDatabase.Load(new FileSystemDataSource(TestData.GameDataDirectory()));
         Events = new EventBus();
@@ -26,6 +26,8 @@ internal sealed class SimulationHarness
             LivelyPeople = lively,
             Seasons = seasons,
             MajorIncidents = incidents,
+            Swings = swings,
+            Epidemics = epidemics,
         });
         Clock.Ticked += _ => Sim.Tick();
 

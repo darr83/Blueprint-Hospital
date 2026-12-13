@@ -64,6 +64,15 @@ public sealed class SimulationOptions
 
     /// <summary>How often major incidents happen (tests leave them off unless they ask).</summary>
     public MajorIncidentFrequency MajorIncidents { get; init; } = MajorIncidentFrequency.Off;
+
+    /// <summary>
+    /// How much the number of patients swings from day to day. Tests leave it Steady (as the game always was);
+    /// the New Game screen picks Big for a Sandbox, and a Career game follows its level.
+    /// </summary>
+    public DemandSwings Swings { get; init; } = DemandSwings.Steady;
+
+    /// <summary>Sandbox: outbreaks beyond the yearly winter bugs (Strep A, measles, COVID waves...). Career unlocks them by level.</summary>
+    public bool Epidemics { get; init; } = true;
 }
 
 /// <summary>The choice of how to start a new game.</summary>
@@ -123,6 +132,8 @@ public sealed partial class HospitalSimulation
             DecorateNewRoom(space);
         }
 
+        SwingChoice = _options.Swings;
+        EpidemicsChoice = _options.Epidemics;
         SetUpSeasons(_options.Seasons, _options.Seed);
         _generator = new PatientGenerator(database, Random) { Allows = CanArriveAtThisLevel, Suits = SuitsThisLevel, Seasonal = SeasonalWeight };
         _diagnosis = new DiagnosisEngine(database) { CanDo = CanDo, Prior = c => SeasonalWeight(c, Now) };
@@ -299,6 +310,7 @@ public sealed partial class HospitalSimulation
         UpdateCars();
         UpdatePhysiology(dt);
         UpdateArrests();
+        UpdateTemporaryStaff();
         UpdateWardEmergencies();
         UpdateEmergencyCalls();
         UpdateGeneralAnnouncements();
@@ -349,13 +361,24 @@ public sealed partial class HospitalSimulation
             return;
         }
 
-        var expected = _arrivalProfile.RateAt(Now) * _options.ArrivalRateMultiplier * PatientVolume * LevelArrivalRate * SeasonalVolume(Now) * dt / 3600.0;
+        var usual = _arrivalProfile.RateAt(Now) * _options.ArrivalRateMultiplier * PatientVolume * LevelArrivalRate * dt / 3600.0;
+        var expected = usual * DemandMultiplier(Now);
+        var ambulances = IsFeatureOn(LevelFeatures.Ambulances);
+
+        // The hospital next door on divert sends its ambulances here on top.
+        var extra = ambulances ? ExtraAmbulancesAt(Now) : 0;
+        var diverted = extra > 0 ? Random.Poisson(usual * extra) : 0;
         var count = Random.Poisson(expected);
-        for (var i = 0; i < count; i++)
+        for (var i = 0; i < count + diverted; i++)
         {
             _arrivalBeyondCare = IsCareer && Random.Chance(1 - TreatableShare) && Database.Conditions.Values.Any(c => WithinLevelLimits(c) && IsBeyondCareCandidate(c));
-            var patient = _generator.Generate(Now, IsFeatureOn(LevelFeatures.Ambulances) ? null : ArrivalMethod.WalkIn);
+            var patient = _generator.Generate(Now, !ambulances ? ArrivalMethod.WalkIn : i >= count ? ArrivalMethod.Ambulance : null);
             _arrivalBeyondCare = false;
+            if (patient.ArrivalMethod == ArrivalMethod.Ambulance && DivertingAmbulances(patient))
+            {
+                continue;
+            }
+
             MaybePoliceEscort(patient);
             if (patient.ArrivalMethod == ArrivalMethod.WalkIn)
             {

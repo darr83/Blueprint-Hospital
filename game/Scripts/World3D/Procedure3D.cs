@@ -202,7 +202,7 @@ public static class Procedure3D
         "ascitic_tap" => Care.AsciticTap,
         "joint_aspiration" => Care.JointAspiration,
         "urine_dipstick" or "pregnancy_test" => Care.Urine,
-        "viral_swab" => Care.Swab,
+        "viral_swab" or "covid_swab" => Care.Swab,
         _ => Care.None,
     };
 

@@ -179,6 +179,18 @@ public partial class MainMenu : Control
         ("Very busy (300)", 9.0),
     };
 
+    /// <summary>Sandbox swing choices: the label, the setting, and what it means.</summary>
+    public static readonly (string Label, DemandSwings Swings, string Note)[] SandboxSwings =
+    {
+        ("Steady", DemandSwings.Steady, "Every day much like the last: the seasons only nudge the numbers."),
+        ("Realistic", DemandSwings.Realistic, "Like a real A&E: from about three quarters of an ordinary day to 1.4 times."),
+        ("Big", DemandSwings.Big, "From half an ordinary day to double: busy spells, epidemics, storms and shocks."),
+        ("Wild", DemandSwings.Wild, "From a third of an ordinary day to three times. For the brave."),
+    };
+
+    /// <summary>The note under the Sandbox swing choice (for the smoke test).</summary>
+    public Label? NewGameSwings { get; private set; }
+
     /// <summary>A Sandbox "Rich" game's starting money.</summary>
     public const long RichStart = 5_000_000;
 
@@ -238,6 +250,8 @@ public partial class MainMenu : Control
         var sandboxStart = 1;     // 0 empty plot, 1 small A&E with a team, 2 the ready-made 3-floor hospital
         var money = 0;            // 0 normal, 1 rich, 2 unlimited
         var volume = 1;           // index into SandboxVolumes
+        var swings = 2;           // index into SandboxSwings (Big)
+        var epidemics = true;
         var choices = new VBoxContainer();
         choices.AddThemeConstantOverride("separation", 8);
         var group = new ButtonGroup();
@@ -285,13 +299,48 @@ public partial class MainMenu : Control
         NewGameCareer = career;
         NewGameSandbox = sandbox;
 
-        // Sandbox setup: how to start, how much money, and how busy A&E is.
-        sandboxSetup.AddChild(UiStyle.Body("Start with"));
-        sandboxSetup.AddChild(Segmented(new[] { "Empty plot", "Small A&E with a team", "Ready-made 3-floor hospital" }, sandboxStart, i => sandboxStart = i, 130));
-        sandboxSetup.AddChild(UiStyle.Body("Money"));
-        sandboxSetup.AddChild(Segmented(new[] { "Normal", "Rich (£5 million)", "Unlimited" }, money, i => money = i, 130));
-        sandboxSetup.AddChild(UiStyle.Body("Patients a day"));
-        sandboxSetup.AddChild(Segmented(SandboxVolumes.Select(v => v.Label).ToArray(), volume, i => volume = i, 94));
+        // Sandbox setup: how to start, how much money, how busy A&E is and how much that swings. Labels sit
+        // beside their choices to keep the panel short enough for the screen.
+        Control Row(string label, Control choice, string? tip = null)
+        {
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 10);
+            var name = new Label { Text = label, CustomMinimumSize = new Vector2(96, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = tip ?? string.Empty, MouseFilter = tip is null ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop };
+            name.AddThemeColorOverride("font_color", UiStyle.TextDark);
+            row.AddChild(name);
+            row.AddChild(choice);
+            return row;
+        }
+
+        sandboxSetup.AddChild(Row("Start with", Segmented(new[] { "Empty plot", "Small A&E", "Ready-made hospital" }, sandboxStart, i => sandboxStart = i, 120)));
+        sandboxSetup.AddChild(Row("Money", Segmented(new[] { "Normal", "Rich (£5m)", "Unlimited" }, money, i => money = i, 120)));
+        sandboxSetup.AddChild(Row("Patients", Segmented(SandboxVolumes.Select(v => v.Label).ToArray(), volume, i => volume = i, 88), "Patients a day on an ordinary day"));
+        var swingNote = UiStyle.Caption(string.Empty, 12);
+        swingNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        swingNote.CustomMinimumSize = new Vector2(380, 0);
+        var swingRow = Segmented(SandboxSwings.Select(v => v.Label).ToArray(), swings, i =>
+        {
+            swings = i;
+            swingNote.Text = SandboxSwings[i].Note;
+        }, 74);
+        var epidemicBox = new CheckBox
+        {
+            Text = "Epidemics",
+            ButtonPressed = true,
+            FocusMode = FocusModeEnum.None,
+            TooltipText = "Outbreaks beyond the yearly winter bugs: Strep A, measles, whooping cough, COVID waves, hand foot and mouth, Legionnaires'.",
+        };
+        epidemicBox.Toggled += on => epidemics = on;
+        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color" })
+        {
+            epidemicBox.AddThemeColorOverride(state, UiStyle.TextDark);
+        }
+
+        swingRow.AddChild(epidemicBox);
+        sandboxSetup.AddChild(Row("Swings", swingRow, "How much patient numbers swing from day to day"));
+        swingNote.Text = SandboxSwings[swings].Note;
+        sandboxSetup.AddChild(swingNote);
+        NewGameSwings = swingNote;
         panel.Content.AddChild(sandboxSetup);
         NewGameSandboxSetup = sandboxSetup;
 
@@ -423,12 +472,12 @@ public partial class MainMenu : Control
             long? startingMoney = money == 1 ? RichStart : null;
             if (sandboxStart == 2)
             {
-                GameManager.Instance.LoadExampleHospital(patientVolume, startingMoney, money == 2);
+                GameManager.Instance.LoadExampleHospital(patientVolume, startingMoney, money == 2, SandboxSwings[swings].Swings, epidemics);
                 return;
             }
 
             GameManager.Instance.StartNewGame(name.Text, sandboxStart == 0 ? StartingHospital.EmptyBuilding : StartingHospital.SmallEmergency, money == 2, emergencies, GameType.Sandbox,
-                chooseSite: true, seasons: seasonChoice, patientVolume: patientVolume, startingMoney: startingMoney);
+                chooseSite: true, seasons: seasonChoice, patientVolume: patientVolume, startingMoney: startingMoney, swings: SandboxSwings[swings].Swings, epidemics: epidemics);
         }
 
         name.TextSubmitted += _ => Start();

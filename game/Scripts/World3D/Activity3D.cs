@@ -840,7 +840,7 @@ public static class Activity3D
     {
         "urine_dipstick" or "pregnancy_test" => Act.Dip,
         "capillary_glucose" or "blood_ketones" => Act.Prick,
-        "viral_swab" => Act.Swab,
+        "viral_swab" or "covid_swab" => Act.Swab,
         "venous_blood_gas" or "lumbar_puncture" or "ascitic_tap" or "joint_aspiration" => Act.Needle,
         "peak_flow" => Habit(who, time, 6) < 0.7 ? Act.Talk : Act.Write,
         _ => Act.Bloods,

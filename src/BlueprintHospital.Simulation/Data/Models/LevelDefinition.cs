@@ -47,6 +47,12 @@ public sealed class LevelDefinition : IDataRecord
     /// </summary>
     public IReadOnlyList<string> Tests { get; init; } = Array.Empty<string>();
 
+    /// <summary>
+    /// How much the number of patients swings from day to day from this level on: "gentle", "realistic" or "big"
+    /// (empty: as the level before). See <see cref="Simulation.DemandSwings"/>.
+    /// </summary>
+    public string Swings { get; init; } = string.Empty;
+
     /// <summary>Parts of the game switched on from this level: see <see cref="LevelFeatures"/>.</summary>
     public IReadOnlyList<string> Features { get; init; } = Array.Empty<string>();
 
@@ -73,6 +79,11 @@ public sealed class LevelDefinition : IDataRecord
         context.RequireIds("departments", Departments);
         context.RequireIds("rooms", Rooms);
         context.RequireIds("features", Features);
+        if (Swings is not ("" or "gentle" or "realistic" or "big"))
+        {
+            context.Error("swings", "must be gentle, realistic, big or empty.");
+        }
+
         context.RequireRange("scripted_incident_after_hours", ScriptedIncidentAfterHours, 0, 24 * 30);
         foreach (var feature in Features.Where(f => !LevelFeatures.All.Contains(f)))
         {
@@ -204,8 +215,14 @@ public static class LevelFeatures
     /// <summary>Norovirus outbreaks on the wards in winter, which can close a ward (when the game has seasons switched on).</summary>
     public const string Outbreaks = "outbreaks";
 
+    /// <summary>Outbreaks beyond the yearly winter bugs: Strep A, measles, whooping cough, COVID waves... (when the game has seasons switched on).</summary>
+    public const string Epidemics = "epidemics";
+
+    /// <summary>Extreme weather (named storms, a snow week, a 40°C heatwave) and shocks from outside (the hospital next door on divert, a GP strike).</summary>
+    public const string Shocks = "shocks";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
-        Ambulances, AmberPatients, Children, RedPatients, Arrests, Spills, WardEmergencies, Clinics, PlannedLists, Maternity, Seasons, Outbreaks,
+        Ambulances, AmberPatients, Children, RedPatients, Arrests, Spills, WardEmergencies, Clinics, PlannedLists, Maternity, Seasons, Outbreaks, Epidemics, Shocks,
     };
 }

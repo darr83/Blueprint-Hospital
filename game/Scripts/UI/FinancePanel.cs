@@ -165,6 +165,7 @@ public partial class FinancePanel : PanelContainer
         MoneyCategory.Grants => "Level grants",
         MoneyCategory.Complaints => "Complaints",
         MoneyCategory.OutOfAreaBeds => "Out-of-area beds",
+        MoneyCategory.Surge => "Bank and agency staff",
         _ => category.ToString(),
     };
 }

@@ -267,6 +267,8 @@
    }
   },
   "abnormal": [
+      {"condition": "whooping_cough", "probability": 0.8, "value_range": [16, 30], "summaries": ["White cell count {value} x10^9/L (raised, mostly lymphocytes: typical of whooping cough)."], "analytes": {"lymph": [10, 20]}},
+      {"condition": "legionnaires_disease", "probability": 0.7, "value_range": [12, 20], "summaries": ["White cell count {value} x10^9/L (raised, neutrophilia). Low lymphocytes."]},
       {"condition": "fever_under_three_months", "probability": 0.5, "value_range": [15, 24], "summaries": ["White cell count {value} x10^9/L (raised)."]},
       {"condition": "paediatric_sepsis", "probability": 0.85, "value_range": [18, 30], "summaries": ["White cell count {value} x10^9/L (raised, neutrophilia)."]},
       {"condition": "kawasaki_disease", "probability": 0.85, "value_range": [15, 25], "summaries": ["White cell count {value} x10^9/L (raised); platelets high."]},
@@ -695,6 +697,8 @@
    ]
   },
   "abnormal": [
+      {"condition": "legionnaires_disease", "probability": 0.95, "value_range": [150, 350], "summaries": ["CRP {value} mg/L (very raised)."]},
+      {"condition": "covid19", "probability": 0.5, "value_range": [10, 60], "summaries": ["CRP {value} mg/L (mildly raised)."]},
       {"condition": "childhood_pneumonia", "probability": 0.85, "value_range": [40, 180], "summaries": ["CRP {value} mg/L (raised)."]},
       {"condition": "fever_under_three_months", "probability": 0.6, "value_range": [20, 120], "summaries": ["CRP {value} mg/L (raised)."]},
       {"condition": "paediatric_sepsis", "probability": 0.9, "value_range": [80, 300], "summaries": ["CRP {value} mg/L (very raised)."]},
@@ -935,6 +939,7 @@
    ]
   },
   "abnormal": [
+      {"condition": "legionnaires_disease", "probability": 0.7, "value_range": [126, 131], "summaries": ["Sodium {value} mmol/L (low). Urea and creatinine mildly raised."], "analytes": {"na": [126, 131], "urea": [8, 12]}},
       {"condition": "heat_exhaustion", "probability": 0.5, "value_range": [8.5, 14], "summaries": ["Urea {value} mmol/L (raised, consistent with dehydration)."], "analytes": {"creat": [80, 100]}},
       {"condition": "heatstroke", "probability": 0.7, "value_range": [180, 420], "summaries": ["Creatinine {value} µmol/L (raised; baseline 85 last year). Potassium 5.6.", "Creatinine {value} µmol/L (raised from baseline). Urea 18."], "analytes": {"k": [5.6, 5.6], "urea": [18, 18]}},
       {"condition": "hypothermia", "probability": 0.3, "value_range": [8.5, 14], "summaries": ["Urea {value} mmol/L (raised, consistent with dehydration)."], "analytes": {"creat": [80, 100]}},
@@ -1983,6 +1988,7 @@
   },
   "abnormal": [
       {"condition": "heatstroke", "probability": 0.85, "summaries": ["pH 7.28, lactate 4.6: raised lactate with a metabolic acidosis."]},
+      {"condition": "carbon_monoxide_poisoning", "probability": 0.95, "value_range": [12, 30], "summaries": ["Carboxyhaemoglobin {value}% (high): carbon monoxide poisoning."], "analytes": {"cohb": [12, 30]}},
       {"condition": "paediatric_sepsis", "probability": 0.8, "summaries": ["pH 7.28, lactate 4.6: raised lactate with a metabolic acidosis."]},
    {
     "condition": "diabetic_ketoacidosis",
@@ -2075,6 +2081,17 @@
   ],
   "escalate_to_red_if_abnormal": false,
   "analytes": [
+   {
+    "id": "cohb",
+    "name": "Carboxyhaemoglobin",
+    "unit": "%",
+    "high": 3,
+    "normal": [
+     0.5,
+     2.5
+    ],
+    "decimals": 1
+   },
    {
     "id": "ph",
     "name": "pH",
@@ -2181,6 +2198,8 @@
    ]
   },
   "abnormal": [
+      {"condition": "legionnaires_disease", "probability": 0.9, "summaries": ["Right lower and middle lobe consolidation: pneumonia."], "pictures": ["cxr_rll_consolidation"], "findings": ["Dense patchy shadowing across the right lower and middle zones with air bronchograms, consistent with a severe pneumonia. No effusion. Heart size normal."]},
+      {"condition": "covid19", "probability": 0.2, "summaries": ["Patchy shadowing in both lungs (viral)."], "pictures": ["cxr_viral_patchy"], "findings": ["Patchy, ill-defined shadowing in both lower zones, towards the edges of the lungs, in keeping with COVID-19 pneumonitis. No effusion."]},
       {"condition": "childhood_pneumonia", "probability": 0.85, "summaries": ["Right lower lobe consolidation, consistent with pneumonia."], "pictures": ["cxr_rll_consolidation"], "findings": ["Patchy shadowing in the right lower zone with air bronchograms, consistent with a chest infection."]},
    {
     "condition": "community_acquired_pneumonia",
@@ -3270,8 +3289,8 @@
   ]
  },
  {
-  "id": "viral_swab",
-  "name": "Viral swab (flu and COVID-19)",
+  "id": "covid_swab",
+  "name": "COVID-19 swab",
   "category": "bedside",
   "performed_by": "nurse",
   "procedure_minutes": 5,
@@ -3280,7 +3299,51 @@
   "applies_to_sex": "any",
   "normal": {
    "summaries": [
-    "Influenza and COVID-19 not detected."
+    "SARS-CoV-2 (COVID-19) not detected."
+   ]
+  },
+  "false_positive_rate": 0.01,
+  "false_positive": {
+   "summaries": [
+    "Weak positive for SARS-CoV-2; may be an old infection."
+   ],
+   "analyte_text": {
+    "cov2": "Weak positive"
+   }
+  },
+  "abnormal": [
+   {
+    "condition": "covid19",
+    "probability": 0.95,
+    "summaries": [
+     "SARS-CoV-2 (COVID-19) detected."
+    ],
+    "analyte_text": {
+     "cov2": "Detected"
+    }
+   }
+  ],
+  "escalate_to_red_if_abnormal": false,
+  "analytes": [
+   {
+    "id": "cov2",
+    "name": "SARS-CoV-2 (COVID-19)",
+    "normal_text": "Not detected"
+   }
+  ]
+ },
+ {
+  "id": "viral_swab",
+  "name": "Flu and RSV swab",
+  "category": "bedside",
+  "performed_by": "nurse",
+  "procedure_minutes": 5,
+  "turnaround_minutes": 45,
+  "cost": 30,
+  "applies_to_sex": "any",
+  "normal": {
+   "summaries": [
+    "Influenza and RSV not detected."
    ]
   },
   "false_positive_rate": 0.02,
@@ -3330,11 +3393,6 @@
    {
     "id": "rsv",
     "name": "RSV",
-    "normal_text": "Not detected"
-   },
-   {
-    "id": "cov",
-    "name": "SARS-CoV-2 (COVID-19)",
     "normal_text": "Not detected"
    }
   ]

@@ -51,6 +51,9 @@ public enum MoneyCategory
 
     /// <summary>Mental health beds paid for in another area when none was free here.</summary>
     OutOfAreaBeds,
+
+    /// <summary>Bank and agency staff called in for a busy shift, and other surge actions.</summary>
+    Surge,
 }
 
 /// <summary>Money in and out on one day, by category. Spending is negative.</summary>

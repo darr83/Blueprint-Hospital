@@ -25,7 +25,8 @@ public sealed class GameSession
         }
 
         // Each clock tick advances the hospital by one game second.
-        Simulation = new HospitalSimulation(database, Clock, Events, Site, new SimulationOptions { Seed = Environment.TickCount, Start = start, UnlimitedMoney = unlimitedMoney, WardEmergencies = wardEmergencies, Type = type, Seasons = seasonChoice.Seasons, MajorIncidents = seasonChoice.Incidents, PatientVolume = sandbox?.PatientVolume ?? 1, StartingMoney = sandbox?.StartingMoney });
+        Simulation = new HospitalSimulation(database, Clock, Events, Site, new SimulationOptions { Seed = Environment.TickCount, Start = start, UnlimitedMoney = unlimitedMoney, WardEmergencies = wardEmergencies, Type = type, Seasons = seasonChoice.Seasons, MajorIncidents = seasonChoice.Incidents, PatientVolume = sandbox?.PatientVolume ?? 1, StartingMoney = sandbox?.StartingMoney,
+            Swings = type == GameType.Career ? DemandSwings.ByLevel : sandbox?.Swings ?? DemandSwings.Big, Epidemics = sandbox?.Epidemics ?? true });
         if (save?.Layout is { } layout)
         {
             Simulation.RestoreLayout(layout);
@@ -72,8 +73,11 @@ public sealed class GameSession
     };
 }
 
-/// <summary>A Sandbox game's New Game choices: how busy A&amp;E is (a multiple of the usual day, about 34 patients) and any richer start.</summary>
-public sealed record SandboxChoice(double PatientVolume, long? StartingMoney);
+/// <summary>
+/// A Sandbox game's New Game choices: how busy A&amp;E is (a multiple of the usual day, about 34 patients), any richer
+/// start, how much patient numbers swing from day to day and whether outbreaks beyond the winter bugs come.
+/// </summary>
+public sealed record SandboxChoice(double PatientVolume, long? StartingMoney, DemandSwings Swings = DemandSwings.Big, bool Epidemics = true);
 
 /// <summary>The New Game choices about the year: whether seasons change who comes in, and the month the game starts.</summary>
 public sealed record SeasonChoice(bool Seasons, int StartMonth, MajorIncidentFrequency Incidents = MajorIncidentFrequency.Rare)

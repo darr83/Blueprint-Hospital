@@ -1,0 +1,647 @@
+[
+  {
+    "id": "scarlet_fever",
+    "name": "Scarlet fever (Strep A)",
+    "department": "emergency",
+    "description": "A Strep A throat infection with a sandpapery rash and a strawberry tongue, mostly in primary school children. Penicillin clears it; rarely the infection spreads into the blood (invasive Strep A).",
+    "prevalence": 0.1,
+    "age_range": [
+      2,
+      10
+    ],
+    "female_fraction": 0.5,
+    "ambulance_probability": 0.03,
+    "crew_assessment": "child with fever, sore throat and rash",
+    "presenting_complaint": "rash",
+    "symptoms": [
+      {
+        "symptom": "rash",
+        "probability": 1.0
+      },
+      {
+        "symptom": "sore_throat",
+        "probability": 0.95
+      },
+      {
+        "symptom": "fever",
+        "probability": 0.9
+      },
+      {
+        "symptom": "headache",
+        "probability": 0.4
+      },
+      {
+        "symptom": "vomiting",
+        "probability": 0.25
+      }
+    ],
+    "observations": {
+      "heart_rate": [
+        122,
+        14
+      ],
+      "systolic_bp": [
+        100,
+        8
+      ],
+      "diastolic_bp": [
+        62,
+        6
+      ],
+      "respiratory_rate": [
+        24,
+        3
+      ],
+      "oxygen_saturation": [
+        98,
+        1
+      ],
+      "temperature": [
+        38.6,
+        0.4
+      ],
+      "pain_score": [
+        2,
+        5
+      ]
+    },
+    "initial_severity": [
+      0.1,
+      0.25
+    ],
+    "deterioration_per_hour": 0.01,
+    "deterioration_effects": {
+      "heart_rate": 25,
+      "systolic_bp": -15,
+      "respiratory_rate": 6,
+      "oxygen_saturation": -2,
+      "temperature": 0.5
+    },
+    "can_be_fatal": false,
+    "key_investigations": [],
+    "treatment": [
+      {
+        "type": "medication",
+        "medication": "phenoxymethylpenicillin",
+        "essential": true
+      },
+      {
+        "type": "medication",
+        "medication": "paracetamol",
+        "essential": false
+      }
+    ],
+    "recovery_per_hour": 0.4,
+    "disposition": "discharge",
+    "disposition_note": "Scarlet fever. Home on ten days of penicillin V; off school until 24 hours after the first dose."
+  },
+  {
+    "id": "measles",
+    "name": "Measles",
+    "department": "emergency",
+    "description": "A very catching virus: high fever, cough, red eyes, then a blotchy rash spreading down from the face. Most get better at home; the patient must be kept away from others in A&E.",
+    "prevalence": 0.1,
+    "age_range": [
+      1,
+      30
+    ],
+    "female_fraction": 0.5,
+    "ambulance_probability": 0.05,
+    "crew_assessment": "fever and spreading rash, query measles",
+    "presenting_complaint": "rash",
+    "symptoms": [
+      {
+        "symptom": "rash",
+        "probability": 1.0
+      },
+      {
+        "symptom": "fever",
+        "probability": 1.0
+      },
+      {
+        "symptom": "cough",
+        "probability": 0.85
+      },
+      {
+        "symptom": "red_eyes",
+        "probability": 0.8
+      },
+      {
+        "symptom": "fatigue",
+        "probability": 0.7
+      },
+      {
+        "symptom": "diarrhoea",
+        "probability": 0.15
+      }
+    ],
+    "observations": {
+      "heart_rate": [
+        118,
+        14
+      ],
+      "systolic_bp": [
+        108,
+        10
+      ],
+      "diastolic_bp": [
+        66,
+        7
+      ],
+      "respiratory_rate": [
+        24,
+        4
+      ],
+      "oxygen_saturation": [
+        97,
+        1.2
+      ],
+      "temperature": [
+        39.2,
+        0.4
+      ],
+      "pain_score": [
+        2,
+        4
+      ]
+    },
+    "initial_severity": [
+      0.15,
+      0.35
+    ],
+    "deterioration_per_hour": 0.015,
+    "deterioration_effects": {
+      "heart_rate": 25,
+      "systolic_bp": -15,
+      "respiratory_rate": 8,
+      "oxygen_saturation": -5,
+      "temperature": 0.5
+    },
+    "can_be_fatal": true,
+    "key_investigations": [],
+    "treatment": [
+      {
+        "type": "medication",
+        "medication": "paracetamol",
+        "essential": true
+      },
+      {
+        "type": "procedure",
+        "name": "Isolated in a side room",
+        "performed_by": "nurse",
+        "minutes": 5,
+        "essential": false
+      }
+    ],
+    "recovery_per_hour": 0.3,
+    "disposition": "discharge",
+    "disposition_note": "Measles, no pneumonia. Home to rest away from others; the health protection team has been told."
+  },
+  {
+    "id": "whooping_cough",
+    "name": "Whooping cough",
+    "department": "paediatrics",
+    "description": "Pertussis in a baby too young to be fully vaccinated: coughing fits that leave them red, breathless and sometimes blue, then vomiting. Babies are admitted to be watched.",
+    "prevalence": 0.1,
+    "age_range": [
+      0,
+      1
+    ],
+    "female_fraction": 0.5,
+    "ambulance_probability": 0.3,
+    "crew_assessment": "baby with coughing fits and colour change",
+    "presenting_complaint": "cough",
+    "symptoms": [
+      {
+        "symptom": "cough",
+        "probability": 1.0
+      },
+      {
+        "symptom": "breathlessness",
+        "probability": 0.7
+      },
+      {
+        "symptom": "vomiting",
+        "probability": 0.6
+      },
+      {
+        "symptom": "poor_feeding",
+        "probability": 0.7
+      },
+      {
+        "symptom": "coughing_fits",
+        "probability": 0.85
+      },
+      {
+        "symptom": "fever",
+        "probability": 0.2
+      }
+    ],
+    "observations": {
+      "heart_rate": [
+        165,
+        15
+      ],
+      "systolic_bp": [
+        88,
+        8
+      ],
+      "diastolic_bp": [
+        54,
+        6
+      ],
+      "respiratory_rate": [
+        50,
+        6
+      ],
+      "oxygen_saturation": [
+        94,
+        2
+      ],
+      "temperature": [
+        37.5,
+        0.3
+      ],
+      "pain_score": [
+        0,
+        1
+      ]
+    },
+    "initial_severity": [
+      0.25,
+      0.45
+    ],
+    "deterioration_per_hour": 0.03,
+    "deterioration_effects": {
+      "heart_rate": 30,
+      "systolic_bp": -10,
+      "respiratory_rate": 12,
+      "oxygen_saturation": -9,
+      "temperature": 0.2
+    },
+    "can_be_fatal": true,
+    "key_investigations": [
+      "full_blood_count"
+    ],
+    "treatment": [
+      {
+        "type": "medication",
+        "medication": "clarithromycin",
+        "essential": true
+      },
+      {
+        "type": "medication",
+        "medication": "oxygen",
+        "essential": false
+      },
+      {
+        "type": "procedure",
+        "name": "Feeding watched and charted",
+        "performed_by": "nurse",
+        "minutes": 10,
+        "essential": false
+      }
+    ],
+    "recovery_per_hour": 0.02,
+    "disposition": "admit",
+    "length_of_stay_hours": [
+      36,
+      96
+    ],
+    "disposition_note": "Admitted to the children's ward for antibiotics and to be watched through the coughing fits."
+  },
+  {
+    "id": "covid19",
+    "name": "COVID-19",
+    "department": "general_medicine",
+    "description": "A COVID wave: fever, cough, aches and tiredness. Most go home; older patients whose oxygen is low need steroids and a closer look.",
+    "prevalence": 0.1,
+    "age_range": [
+      18,
+      95
+    ],
+    "female_fraction": 0.5,
+    "ambulance_probability": 0.3,
+    "crew_assessment": "fever and cough, COVID positive at home",
+    "presenting_complaint": "fever",
+    "symptoms": [
+      {
+        "symptom": "fever",
+        "probability": 0.85
+      },
+      {
+        "symptom": "cough",
+        "probability": 0.9
+      },
+      {
+        "symptom": "fatigue",
+        "probability": 0.9
+      },
+      {
+        "symptom": "breathlessness",
+        "probability": 0.45
+      },
+      {
+        "symptom": "headache",
+        "probability": 0.5
+      },
+      {
+        "symptom": "loss_of_appetite",
+        "probability": 0.4
+      },
+      {
+        "symptom": "sore_throat",
+        "probability": 0.4
+      },
+      {
+        "symptom": "loss_of_smell",
+        "probability": 0.6
+      }
+    ],
+    "observations": {
+      "heart_rate": [
+        100,
+        12
+      ],
+      "systolic_bp": [
+        124,
+        14
+      ],
+      "diastolic_bp": [
+        76,
+        8
+      ],
+      "respiratory_rate": [
+        21,
+        3
+      ],
+      "oxygen_saturation": [
+        95,
+        1.5
+      ],
+      "temperature": [
+        38.2,
+        0.5
+      ],
+      "pain_score": [
+        1,
+        3
+      ]
+    },
+    "initial_severity": [
+      0.12,
+      0.35
+    ],
+    "deterioration_per_hour": 0.02,
+    "deterioration_effects": {
+      "heart_rate": 25,
+      "systolic_bp": -25,
+      "respiratory_rate": 9,
+      "oxygen_saturation": -8,
+      "temperature": 0.5
+    },
+    "can_be_fatal": true,
+    "key_investigations": [
+      "covid_swab",
+      "chest_xray",
+      "c_reactive_protein"
+    ],
+    "treatment": [
+      {
+        "type": "medication",
+        "medication": "paracetamol",
+        "essential": true
+      },
+      {
+        "type": "medication",
+        "medication": "dexamethasone",
+        "essential": false
+      },
+      {
+        "type": "medication",
+        "medication": "oxygen",
+        "essential": false
+      }
+    ],
+    "recovery_per_hour": 0.2,
+    "disposition": "discharge",
+    "disposition_note": "COVID-19 with good oxygen levels. Home with advice and a number to call if breathing gets worse."
+  },
+  {
+    "id": "hand_foot_mouth",
+    "name": "Hand, foot and mouth disease",
+    "department": "emergency",
+    "description": "A summer nursery bug: fever, mouth ulcers and spots on the hands and feet. Toddlers come in because they won't eat or drink; a fluid challenge and pain relief usually do it.",
+    "prevalence": 0.1,
+    "age_range": [
+      1,
+      5
+    ],
+    "female_fraction": 0.5,
+    "ambulance_probability": 0.02,
+    "crew_assessment": "toddler with rash, not drinking",
+    "presenting_complaint": "rash",
+    "symptoms": [
+      {
+        "symptom": "rash",
+        "probability": 1.0
+      },
+      {
+        "symptom": "sore_throat",
+        "probability": 0.8
+      },
+      {
+        "symptom": "fever",
+        "probability": 0.7
+      },
+      {
+        "symptom": "poor_feeding",
+        "probability": 0.6
+      },
+      {
+        "symptom": "fatigue",
+        "probability": 0.4
+      }
+    ],
+    "observations": {
+      "heart_rate": [
+        130,
+        14
+      ],
+      "systolic_bp": [
+        96,
+        8
+      ],
+      "diastolic_bp": [
+        58,
+        6
+      ],
+      "respiratory_rate": [
+        28,
+        4
+      ],
+      "oxygen_saturation": [
+        98,
+        1
+      ],
+      "temperature": [
+        38.0,
+        0.4
+      ],
+      "pain_score": [
+        2,
+        5
+      ]
+    },
+    "initial_severity": [
+      0.05,
+      0.2
+    ],
+    "deterioration_per_hour": 0.01,
+    "deterioration_effects": {
+      "heart_rate": 20,
+      "systolic_bp": -8,
+      "respiratory_rate": 4,
+      "oxygen_saturation": 0,
+      "temperature": 0.3
+    },
+    "can_be_fatal": false,
+    "key_investigations": [],
+    "treatment": [
+      {
+        "type": "medication",
+        "medication": "paracetamol",
+        "essential": true
+      },
+      {
+        "type": "procedure",
+        "name": "Oral fluid challenge",
+        "performed_by": "nurse",
+        "minutes": 15,
+        "essential": false
+      }
+    ],
+    "recovery_per_hour": 0.5,
+    "disposition": "discharge",
+    "disposition_note": "Hand, foot and mouth disease, drinking again after pain relief. Home with advice."
+  },
+  {
+    "id": "legionnaires_disease",
+    "name": "Legionnaires' disease",
+    "department": "general_medicine",
+    "description": "A severe pneumonia caught from water droplets (a cooling tower, a spa pool). High fever, confusion and diarrhoea alongside the cough. Needs admitting for antibiotics.",
+    "prevalence": 0.1,
+    "age_range": [
+      40,
+      88
+    ],
+    "female_fraction": 0.35,
+    "ambulance_probability": 0.6,
+    "crew_assessment": "fever, breathless and confused, query sepsis",
+    "presenting_complaint": "breathlessness",
+    "symptoms": [
+      {
+        "symptom": "breathlessness",
+        "probability": 1.0
+      },
+      {
+        "symptom": "fever",
+        "probability": 0.95
+      },
+      {
+        "symptom": "cough",
+        "probability": 0.8
+      },
+      {
+        "symptom": "confusion",
+        "probability": 0.45
+      },
+      {
+        "symptom": "diarrhoea",
+        "probability": 0.4
+      },
+      {
+        "symptom": "headache",
+        "probability": 0.5
+      }
+    ],
+    "observations": {
+      "heart_rate": [
+        110,
+        12
+      ],
+      "systolic_bp": [
+        112,
+        16
+      ],
+      "diastolic_bp": [
+        68,
+        9
+      ],
+      "respiratory_rate": [
+        26,
+        3
+      ],
+      "oxygen_saturation": [
+        91,
+        2
+      ],
+      "temperature": [
+        39.0,
+        0.5
+      ],
+      "pain_score": [
+        1,
+        4
+      ]
+    },
+    "initial_severity": [
+      0.35,
+      0.6
+    ],
+    "deterioration_per_hour": 0.05,
+    "deterioration_effects": {
+      "heart_rate": 25,
+      "systolic_bp": -35,
+      "respiratory_rate": 10,
+      "oxygen_saturation": -8,
+      "temperature": 0.6
+    },
+    "can_be_fatal": true,
+    "key_investigations": [
+      "chest_xray",
+      "c_reactive_protein",
+      "urea_electrolytes",
+      "full_blood_count"
+    ],
+    "treatment": [
+      {
+        "type": "medication",
+        "medication": "clarithromycin",
+        "essential": true
+      },
+      {
+        "type": "medication",
+        "medication": "amoxicillin",
+        "essential": false
+      },
+      {
+        "type": "medication",
+        "medication": "oxygen",
+        "essential": false
+      },
+      {
+        "type": "medication",
+        "medication": "paracetamol",
+        "essential": false
+      }
+    ],
+    "recovery_per_hour": 0.012,
+    "disposition": "admit",
+    "length_of_stay_hours": [
+      48,
+      120
+    ],
+    "disposition_note": "Admitted under the medical team for antibiotics covering Legionella; public health told about the source."
+  }
+]

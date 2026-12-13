@@ -18,6 +18,11 @@ public partial class CalendarPanel : PanelContainer
     private readonly RichTextLabel _week = Text();
     private readonly RichTextLabel _commoner = Text();
     private readonly RichTextLabel _events = Text();
+    private readonly RichTextLabel _today = Text();
+    private readonly RichTextLabel _news = Text();
+    private readonly VBoxContainer _surge = new();
+    private readonly Dictionary<SurgeAction, (Label Detail, Button Go)> _surgeRows = new();
+    private OptionButton? _agencyRole;
     private readonly YearChart _year = new() { CustomMinimumSize = new Vector2(0, 150) };
     private HospitalSimulation _sim = null!;
     private double _refresh;
@@ -46,7 +51,13 @@ public partial class CalendarPanel : PanelContainer
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         var body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 10);
+        body.AddChild(_today);
         body.AddChild(_now);
+        body.AddChild(Heading("News"));
+        body.AddChild(_news);
+        body.AddChild(Heading("Surge actions"));
+        BuildSurge();
+        body.AddChild(_surge);
         body.AddChild(Heading("The week ahead"));
         body.AddChild(_week);
         body.AddChild(Heading("Coming up"));
@@ -60,6 +71,63 @@ public partial class CalendarPanel : PanelContainer
         body.AddChild(_commoner);
         scroll.AddChild(body);
         column.AddChild(scroll);
+    }
+
+    /// <summary>One row per surge action: what it does and a button. Built once; Refresh updates them.</summary>
+    private void BuildSurge()
+    {
+        _surge.AddThemeConstantOverride("separation", 6);
+        foreach (var option in _sim.SurgeOptions())
+        {
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 10);
+            var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            words.AddThemeConstantOverride("separation", 0);
+            var name = new Label { Text = option.Name };
+            name.AddThemeColorOverride("font_color", UiStyle.TextDark);
+            name.AddThemeFontSizeOverride("font_size", 14);
+            words.AddChild(name);
+            var detail = UiStyle.Caption(option.Detail, 12);
+            detail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            words.AddChild(detail);
+            row.AddChild(words);
+            if (option.Action == SurgeAction.AgencyStaff)
+            {
+                _agencyRole = new OptionButton { FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiStyle.Secondary, SizeFlagsVertical = SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 32) };
+                foreach (var role in HospitalSimulation.AgencyRoles)
+                {
+                    _agencyRole.AddItem(BlueprintHospital.Simulation.Staff.StaffGrades.RoleName(role, false));
+                }
+
+                row.AddChild(_agencyRole);
+            }
+
+            var action = option.Action;
+            var go = UiStyle.Button(option.Cost > 0 ? $"£{option.Cost:N0}" : "Do it", () =>
+            {
+                var role = action == SurgeAction.AgencyStaff && _agencyRole is { } pick ? HospitalSimulation.AgencyRoles[Math.Max(0, pick.Selected)] : (BlueprintHospital.Simulation.Staff.StaffRole?)null;
+                _sim.TakeSurgeAction(action, role);
+                Refresh();
+            }, 96);
+            go.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            go.FocusMode = FocusModeEnum.None;
+            row.AddChild(go);
+            _surge.AddChild(row);
+            _surgeRows[action] = (detail, go);
+        }
+    }
+
+    private void RefreshSurge()
+    {
+        foreach (var option in _sim.SurgeOptions())
+        {
+            if (_surgeRows.TryGetValue(option.Action, out var row))
+            {
+                row.Detail.Text = option.Reason is { } why ? $"{option.Detail} {why}" : option.Detail;
+                row.Go.Disabled = !option.Available;
+                row.Go.TooltipText = option.Reason ?? option.Name;
+            }
+        }
     }
 
     public override void _Process(double delta)
@@ -80,6 +148,16 @@ public partial class CalendarPanel : PanelContainer
     public void Refresh()
     {
         var now = _sim.Now;
+        var demand = _sim.DemandMultiplier(now);
+        var patients = _sim.OrdinaryDayPatients;
+        var reasons = _sim.DemandReasons();
+        var demandHex = demand >= 1.6 ? ClinicalText.RedHex : demand >= 1.2 ? ClinicalText.AmberTextHex : demand <= 0.85 ? ClinicalText.GreenHex : "#17232E";
+        _today.Text = $"[font_size=17][b]Right now: [color={demandHex}]{HospitalSimulation.DemandWord(demand)}, {demand:0.0}× an ordinary day[/color][/b][/font_size]"
+            + (patients > 0 ? $"\n[color=#5B6B79]An ordinary day here is about {patients:0} A&E patients, so about {patients * demand:0} at this rate. Swings: {_sim.Swings.Name}.[/color]" : string.Empty)
+            + (reasons.Count > 0 ? "\n[color=#5B6B79]Why: " + string.Join("; ", reasons) + ".[/color]" : string.Empty);
+        var news = _sim.News();
+        _news.Text = news.Count == 0 ? "[color=#5B6B79]Nothing in the news.[/color]" : string.Join("\n", news.Select(n => "· " + n));
+        RefreshSurge();
         var season = SeasonCalendar.SeasonOf(now);
         var sb = new StringBuilder();
         sb.Append($"[font_size=17][b]{SeasonCalendar.Name(season)}[/b][/font_size]   [color=#5B6B79]{now:dddd d MMMM yyyy}[/color]\n");
@@ -94,9 +172,15 @@ public partial class CalendarPanel : PanelContainer
         else
         {
             sb.Append(SeasonNote(season)).Append('\n');
-            foreach (var wave in _sim.Seasons!.Profile.Waves)
+            foreach (var wave in _sim.Seasons!.Waves)
             {
                 var stage = _sim.Seasons.Stage(wave.Id, now);
+                if (wave.IsEpidemic && stage == WaveStage.None)
+                {
+                    // Outbreaks that aren't about are only news when they come.
+                    continue;
+                }
+
                 var rising = _sim.Seasons.Rising(wave.Id, now);
                 var colour = stage switch
                 {
@@ -123,9 +207,8 @@ public partial class CalendarPanel : PanelContainer
         var week = new StringBuilder(weather ? "[table=5]" : "[table=4]");
         foreach (var day in _sim.WeekOutlook())
         {
-            var change = (day.Busyness - 1) * 100;
-            var hex = change >= 12 ? ClinicalText.RedHex : change >= 4 ? ClinicalText.AmberTextHex : change <= -4 ? ClinicalText.GreenHex : "#17232E";
-            var bar = new string('▮', Math.Clamp((int)Math.Round(day.Busyness * 8), 1, 14));
+            var hex = day.Busyness >= 1.6 ? ClinicalText.RedHex : day.Busyness >= 1.2 ? ClinicalText.AmberTextHex : day.Busyness <= 0.85 ? ClinicalText.GreenHex : "#17232E";
+            var bar = new string('▮', Math.Clamp((int)Math.Round(day.Busyness * 6), 1, 18));
             week.Append($"[cell][b]{(day.Date == now.Date ? "Today" : day.Date.ToString("ddd d"))}[/b]   [/cell]");
             if (weather)
             {
@@ -133,7 +216,8 @@ public partial class CalendarPanel : PanelContainer
             }
 
             week.Append($"[cell][color={hex}]{bar}[/color]  [/cell]");
-            week.Append($"[cell][color={hex}]{(Math.Abs(change) < 2 ? "normal" : (change > 0 ? "+" : string.Empty) + change.ToString("0") + "%")}[/color]   [/cell]");
+            var range = day.High - day.Low >= 0.1 ? $" [color=#5B6B79]({day.Low:0.0}–{day.High:0.0})[/color]" : string.Empty;
+            week.Append($"[cell][color={hex}]{day.Busyness:0.0}×[/color]{range}   [/cell]");
             week.Append($"[cell][color=#5B6B79]{day.BedShare * 100:0}% need a bed{(day.Notes.Count > 0 ? " · " + string.Join(", ", day.Notes) : string.Empty)}[/color][/cell]");
         }
 
@@ -166,12 +250,13 @@ public partial class CalendarPanel : PanelContainer
 
         var sb = new StringBuilder();
         var on = _sim.EventsNow.Where(d => d.Event.Show).Select(d => d.Event.Id).ToHashSet();
-        foreach (var day in _sim.CalendarEvents!.Upcoming(now, 60).Where(d => d.Event.Show).Take(6))
+        foreach (var day in _sim.KnownUpcomingEvents(60).Where(d => d.Event.Show).Take(6))
         {
             var e = day.Event;
+            var name = _sim.NameOf(day) ?? e.Name;
             var when = on.Contains(e.Id) ? "[color=#C0392B][b]On now[/b][/color]" : day.Day.Date == now.Date ? "[b]Today[/b]" : $"[b]{day.Day:ddd d MMM}[/b]";
             var hours = e.FromHour > 0 || e.ToHour < 24 ? $" · {Hour(e.FromHour)} to {Hour(e.ToHour)}" : e.Days > 1 ? $" · {e.Days} days" : string.Empty;
-            sb.Append($"{when}  {e.Name}[color=#5B6B79]{hours}[/color]\n[color=#5B6B79]{e.Description}[/color]\n");
+            sb.Append($"{when}  {name}[color=#5B6B79]{hours}[/color]\n[color=#5B6B79]{e.Description}[/color]\n");
         }
 
         var away = _sim.Staff.Where(s => s.Shift == _sim.CurrentShift).Select(s => _sim.AbsenceOf(s, _sim.CurrentShiftStart)).ToList();

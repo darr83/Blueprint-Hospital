@@ -10,6 +10,12 @@ public sealed record EventDay(CalendarEventDefinition Event, DateTime Day, DateT
 
     /// <summary>The first day of a run of days (the day to announce it).</summary>
     public bool First { get; init; } = true;
+
+    /// <summary>The day the run of days started.</summary>
+    public DateTime RunStart { get; init; } = Day;
+
+    /// <summary>Put on by the cheat console: counts whatever the game's swings.</summary>
+    public bool Forced { get; init; }
 }
 
 /// <summary>
@@ -23,6 +29,9 @@ public sealed class EventCalendar(IReadOnlyList<CalendarEventDefinition> events,
 
     public IReadOnlyList<CalendarEventDefinition> Events => events;
 
+    /// <summary>Which event days count (storms and shocks only come when the game's swings allow them). All by default.</summary>
+    public Func<EventDay, bool> Includes { get; set; } = _ => true;
+
     /// <summary>The events on at a moment (including a night that began the evening before).</summary>
     public IEnumerable<EventDay> ActiveAt(DateTime time) =>
         Year(time.Year).Concat(time.Month == 1 ? Year(time.Year - 1) : Enumerable.Empty<EventDay>())
@@ -30,6 +39,11 @@ public sealed class EventCalendar(IReadOnlyList<CalendarEventDefinition> events,
 
     /// <summary>The events whose day is this date.</summary>
     public IEnumerable<EventDay> On(DateTime date) => Year(date.Year).Where(d => d.Day == date.Date);
+
+    /// <summary>The events touching this date at any hour (including a night that began the evening before).</summary>
+    public IEnumerable<EventDay> Touching(DateTime date) =>
+        Year(date.Year).Concat(date.Month == 1 && date.Day == 1 ? Year(date.Year - 1) : Enumerable.Empty<EventDay>())
+            .Where(d => d.Start < date.Date.AddDays(1) && d.End > date.Date);
 
     /// <summary>The events on or starting in the days from a date, in order: one entry for each run of days (its first day, or the one on now).</summary>
     public IEnumerable<EventDay> Upcoming(DateTime from, int days)
@@ -42,7 +56,21 @@ public sealed class EventCalendar(IReadOnlyList<CalendarEventDefinition> events,
             .OrderBy(d => d.Start);
     }
 
-    private List<EventDay> Year(int year)
+    /// <summary>Puts an event on from a day (the "shock" cheat), whatever its usual dates.</summary>
+    public void Force(CalendarEventDefinition e, DateTime start)
+    {
+        for (var i = 0; i < e.Days; i++)
+        {
+            var day = start.Date.AddDays(i);
+            var list = AllOfYear(day.Year);
+            list.Add(new EventDay(e, day, day.AddHours(e.FromHour), day.AddHours(e.ToHour)) { First = i == 0, RunStart = start.Date, Forced = true });
+            list.Sort((a, b) => a.Start.CompareTo(b.Start));
+        }
+    }
+
+    private IEnumerable<EventDay> Year(int year) => AllOfYear(year).Where(d => Includes(d));
+
+    private List<EventDay> AllOfYear(int year)
     {
         if (!_years.TryGetValue(year, out var list))
         {
@@ -62,7 +90,7 @@ public sealed class EventCalendar(IReadOnlyList<CalendarEventDefinition> events,
                 for (var i = 0; i < e.Days; i++)
                 {
                     var day = start.AddDays(i);
-                    list.Add(new EventDay(e, day, day.AddHours(e.FromHour), day.AddHours(e.ToHour)) { First = i == 0 });
+                    list.Add(new EventDay(e, day, day.AddHours(e.FromHour), day.AddHours(e.ToHour)) { First = i == 0, RunStart = start });
                 }
             }
         }
@@ -103,6 +131,9 @@ public sealed class EventCalendar(IReadOnlyList<CalendarEventDefinition> events,
             if (e.Chance >= 1 || new GameRandom(Hash(e.Id, year, day.DayOfYear)).NextDouble() < e.Chance)
             {
                 yield return day;
+
+                // A storm or a snow week that lasts several days doesn't start again while it is on.
+                day = day.AddDays(e.Days - 1);
             }
         }
     }
