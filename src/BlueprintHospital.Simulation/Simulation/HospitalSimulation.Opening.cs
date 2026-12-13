@@ -61,8 +61,28 @@ public sealed partial class HospitalSimulation
         Notifications.Add(Now, NotificationLevel.Info, "An empty hospital. A&E opens to patients once it has " + Join(ClosedReasons) + ".");
     }
 
+    /// <summary>What a Career game starts with in the bank: enough to build and staff a small A&amp;E, with a little over.</summary>
+    public const long CareerStartingBalance = 600_000;
+
     /// <summary>
-    /// A Career game's start: the starter A&amp;E without the rooms level 1 hasn't unlocked (majors and
+    /// A Career game's start: an empty plot (the building shell and roads) and money for a small A&amp;E. Patients
+    /// come once A&amp;E has a fitted-out waiting room, triage, a cubicle, a nurse and a doctor.
+    /// </summary>
+    private void SetUpCareerPlot()
+    {
+        foreach (var space in _spaces.Values.ToList())
+        {
+            _spaces.Remove(space.Id);
+        }
+
+        Balance = CareerStartingBalance;
+        Nav = BuildNav();
+        var level = CurrentLevel!;
+        Notifications.Add(Now, NotificationLevel.Info, $"Level 1: {level.Name}. {level.Description} Your goals are in the level badge at the top.");
+    }
+
+    /// <summary>
+    /// The older Career start (kept for tests): the starter A&amp;E without the rooms level 1 hasn't unlocked (majors and
     /// resus), a ready-made waiting room, and a small team of a receptionist, two nurses and a doctor
     /// on each shift, so patients can start coming straight away.
     /// </summary>

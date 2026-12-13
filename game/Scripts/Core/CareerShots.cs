@@ -8,7 +8,7 @@ using Godot;
 namespace BlueprintHospital.Core;
 
 /// <summary>
-/// Review shots of Career mode, run with: godot --path game -- --career-shots=DIR (needs a display).
+/// Review shots of Career mode, run with: godot --path game -- --career-shots=DIR [--3d] (needs a display).
 /// The New Game panel, a level 1 walk-in centre with its badge, the goals card, the build bar's
 /// locked rooms, the level-up pop-up and Recruitment's "Hire minimum team".
 /// </summary>
@@ -26,6 +26,7 @@ public partial class CareerShots : Node
         {
             if (arg.StartsWith("--career-shots=", StringComparison.Ordinal))
             {
+                GameManager.Instance.Settings.View3D = Array.IndexOf(OS.GetCmdlineUserArgs(), "--3d") >= 0;
                 var shots = new CareerShots { Name = "CareerShots", ProcessMode = ProcessModeEnum.Always, _directory = arg["--career-shots=".Length..], _menu = menu };
                 GameManager.Instance.AddChild(shots);
                 DirAccess.MakeDirRecursiveAbsolute(shots._directory);
@@ -37,6 +38,8 @@ public partial class CareerShots : Node
         return false;
     }
 
+    private HospitalScene? _previous;
+
     public override void _Process(double delta)
     {
         _frame++;
@@ -45,7 +48,24 @@ public partial class CareerShots : Node
             if (_frame == 20)
             {
                 Shot("01_new_game");
-                GameManager.Instance.StartNewGame("Riverside Walk-in Centre", StartingHospital.SmallEmergency, false, WardEmergencyFrequency.Realistic, GameType.Career);
+                if (_menu?.NewGameSandbox is { } sandbox)
+                {
+                    sandbox.ButtonPressed = true;
+                }
+
+                _step = -1;
+                _frame = 0;
+            }
+
+            return;
+        }
+
+        if (_step == -1)
+        {
+            if (_frame == 10)
+            {
+                Shot("01b_new_game_sandbox");
+                GameManager.Instance.StartNewGame("Riverside Hospital", StartingHospital.EmptyBuilding, false, WardEmergencyFrequency.Realistic, GameType.Career);
                 _step = 1;
                 _frame = 0;
             }
@@ -55,10 +75,9 @@ public partial class CareerShots : Node
 
         if (_hospital is null)
         {
-            if (GetTree().CurrentScene is HospitalScene h && h.IsNodeReady())
+            if (GetTree().CurrentScene is HospitalScene h && h != _previous && h.IsNodeReady())
             {
                 _hospital = h;
-                h.Session.Clock.SetSpeed(SimulationSpeed.Fastest);
                 _frame = 0;
             }
 
@@ -69,27 +88,58 @@ public partial class CareerShots : Node
         var sim = _hospital.Session.Simulation;
         switch (_step, _frame)
         {
-            case (1, 400):
-                // A few game hours in, so the goals have some progress.
-                _hospital.Session.Clock.SetSpeed(SimulationSpeed.Normal);
-                Shot("02_level_1");
+            case (1, 40):
+                // A new Career: an empty plot, and the first goal is to open A&E.
                 hud.Level.ToggleCard();
                 Next();
                 break;
             case (2, 20):
-                Shot("03_goals_card");
+                Shot("02_empty_plot_goals");
+                _previous = _hospital;
+                _hospital = null;
+                _step = 3;
+                _frame = 0;
+                GameManager.Instance.StartNewGame("Riverside Hospital", StartingHospital.SmallEmergency, false, WardEmergencyFrequency.Realistic, GameType.Career);
+                break;
+            case (3, 1):
+                // Level 2 with no X-ray room yet: some hours in, so the goals have progress and patients with
+                // broken bones have been seen and transferred out.
+                sim.SetLevel(2);
+                foreach (var _ in new int[3])
+                {
+                    sim.SpawnPatient(Simulation.Patients.ArrivalMethod.WalkIn, "wrist_fracture", 45);
+                }
+
+                for (var i = 0; i < (int)(TimeSpan.FromHours(8) / SimulationClock.TickLength); i++)
+                {
+                    _hospital.Session.Clock.Step();
+                }
+
+                break;
+            case (3, 60):
+                foreach (var child in hud.GetChildren())
+                {
+                    CloseModals(child);
+                }
+
+                Shot("03_level_2");
+                hud.Level.ToggleCard();
+                Next();
+                break;
+            case (4, 20):
+                Shot("04_goals_card");
                 hud.Level.ToggleCard();
                 hud.ShowBuildIcon("emergency");
                 Next();
                 break;
-            case (3, 20):
-                Shot("04_build_bar_locked");
+            case (5, 20):
+                Shot("05_build_bar_locked");
                 hud.Build.ClosePopup();
-                sim.RunCheat("level 4");
+                sim.RunCheat("level 5");
                 Next();
                 break;
-            case (4, 30):
-                Shot("05_level_up");
+            case (6, 30):
+                Shot("06_level_up");
                 foreach (var child in hud.GetChildren())
                 {
                     CloseModals(child);
@@ -98,14 +148,14 @@ public partial class CareerShots : Node
                 hud.ShowBuildIcon("general_medicine");
                 Next();
                 break;
-            case (5, 20):
-                Shot("06_level_4_build_bar");
+            case (7, 20):
+                Shot("07_level_5_build_bar");
                 hud.Build.ClosePopup();
                 hud.ToggleRecruitment();
                 Next();
                 break;
-            case (6, 20):
-                Shot("07_recruitment");
+            case (8, 20):
+                Shot("08_recruitment");
                 GD.Print("[career] Done.");
                 GetTree().Quit(0);
                 break;

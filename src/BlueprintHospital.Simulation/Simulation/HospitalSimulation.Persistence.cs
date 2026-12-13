@@ -230,6 +230,10 @@ public sealed class PatientState
 
     public bool PoliceEscort { get; init; }
 
+    public string? BeyondCare { get; init; }
+
+    public int BeyondCareLevel { get; init; }
+
     public bool FireCrewEscort { get; init; }
 
     public bool AirAmbulance { get; init; }
@@ -446,6 +450,9 @@ public sealed class PeopleState
     /// <summary>The game was started with unlimited money (spending can go into the red).</summary>
     public bool UnlimitedMoney { get; init; }
 
+    /// <summary>A Sandbox game's "Patients a day" choice, as a multiple of the usual day (left out of older saves: 1).</summary>
+    public double PatientVolume { get; init; } = 1;
+
     /// <summary>How often patients in bed have sudden emergencies (left out of older saves: Realistic).</summary>
     public WardEmergencyFrequency WardEmergencies { get; init; } = WardEmergencyFrequency.Realistic;
 
@@ -594,6 +601,7 @@ public sealed partial class HospitalSimulation
         Accounts = _days.Select(d => new DayAccountsState(d.Date, new Dictionary<MoneyCategory, long>(d.Amounts))).ToList(),
         UnpaidWages = _unpaidWages,
         UnlimitedMoney = UnlimitedMoney,
+        PatientVolume = PatientVolume,
         WardEmergencies = WardEmergencies,
         Seasons = SeasonsEnabled,
         SeasonSeed = SeasonSeed,
@@ -750,6 +758,7 @@ public sealed partial class HospitalSimulation
 
         _unpaidWages = state.UnpaidWages;
         UnlimitedMoney = state.UnlimitedMoney;
+        PatientVolume = state.PatientVolume > 0 ? state.PatientVolume : 1;
         WardEmergencies = state.WardEmergencies;
         MajorIncidents = state.MajorIncidents;
         SetUpIncidents(state.SeasonSeed ?? _options.Seed);
@@ -924,7 +933,7 @@ public sealed partial class HospitalSimulation
         SameDay = p.SameDay, PhysioSessions = p.PhysioSessions, LastPhysioAt = p.LastPhysioAt,
         CareLevel = p.CareLevel, DayCase = p.DayCase, PreOp = p.PreOp, SurgeryBookedAt = p.SurgeryBookedAt, SurgeryUrgency = p.SurgeryUrgency, ConsentAt = p.ConsentAt, GroupAndSaveAt = p.GroupAndSaveAt, LastAteAt = p.LastAteAt, SurgeryBreached = p.SurgeryBreached, ReturningToTheatre = p.ReturningToTheatre, Complication = p.Complication, ExtraStayHours = p.ExtraStayHours, WardMoveRequestedAt = p.WardMoveRequestedAt,
         IntensiveCareHours = p.IntensiveCareHours, HighDependencyHours = p.HighDependencyHours,
-        LastRefreshmentAt = p.LastRefreshmentAt, Happiness = p.Happiness, VisitsReceived = p.VisitsReceived, CorridorMinutes = p.CorridorMinutes, Wellbeing = p.Wellbeing, ObservationLevel = p.ObservationLevel, NextObsCheckAt = p.NextObsCheckAt, LastMentalHealthReviewAt = p.LastMentalHealthReviewAt, LiaisonReviewed = p.LiaisonReviewed, Section136 = p.Section136, InSection136Suite = p.InSection136Suite, Section136Overran = p.Section136Overran, MentalHealthAct = p.MentalHealthAct, AmhpDueAt = p.AmhpDueAt, HadToiletAccident = p.HadToiletAccident, PalsListened = p.PalsListened, OperationCancelledWhy = p.OperationCancelledWhy, Stars = p.Stars, Maternity = p.Maternity, PoliceEscort = p.PoliceEscort, FireCrewEscort = p.FireCrewEscort, AirAmbulance = p.AirAmbulance, Norovirus = p.Norovirus, GestationWeeks = p.GestationWeeks, Delivered = p.Delivered,
+        LastRefreshmentAt = p.LastRefreshmentAt, Happiness = p.Happiness, VisitsReceived = p.VisitsReceived, CorridorMinutes = p.CorridorMinutes, Wellbeing = p.Wellbeing, ObservationLevel = p.ObservationLevel, NextObsCheckAt = p.NextObsCheckAt, LastMentalHealthReviewAt = p.LastMentalHealthReviewAt, LiaisonReviewed = p.LiaisonReviewed, Section136 = p.Section136, InSection136Suite = p.InSection136Suite, Section136Overran = p.Section136Overran, MentalHealthAct = p.MentalHealthAct, AmhpDueAt = p.AmhpDueAt, HadToiletAccident = p.HadToiletAccident, PalsListened = p.PalsListened, OperationCancelledWhy = p.OperationCancelledWhy, Stars = p.Stars, Maternity = p.Maternity, PoliceEscort = p.PoliceEscort, BeyondCare = p.BeyondCare, BeyondCareLevel = p.BeyondCareLevel, FireCrewEscort = p.FireCrewEscort, AirAmbulance = p.AirAmbulance, Norovirus = p.Norovirus, GestationWeeks = p.GestationWeeks, Delivered = p.Delivered,
         ObservationHistory = p.ObservationHistory.Select(o => new ObservationState(o.Time, o.Obs)).ToList(),
         Position = PositionOf(p),
     };
@@ -1030,6 +1039,8 @@ public sealed partial class HospitalSimulation
         p.Stars = s.Stars;
         p.Maternity = s.Maternity;
         p.PoliceEscort = s.PoliceEscort;
+        p.BeyondCare = s.BeyondCare;
+        p.BeyondCareLevel = s.BeyondCareLevel;
         p.FireCrewEscort = s.FireCrewEscort;
         p.AirAmbulance = s.AirAmbulance;
         p.Norovirus = s.Norovirus;

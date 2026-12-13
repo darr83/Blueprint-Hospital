@@ -23,7 +23,7 @@ public sealed partial class HospitalSimulation
     public bool HasPharmacy => SpacesOfKind(CareSpaceKind.Pharmacy).Any(IsStaffed);
 
     /// <summary>Whether the hospital can do this test now (imaging needs its room).</summary>
-    public bool CanDo(InvestigationDefinition test) => test.Room is not { } room || SpacesOfKind(room).Any(IsStaffed);
+    public bool CanDo(InvestigationDefinition test) => IsTestUnlocked(test.Id) && (test.Room is not { } room || SpacesOfKind(room).Any(IsStaffed));
 
     /// <summary>The kind of room a task is done in by that room's own staff, if any.</summary>
     private CareSpaceKind? ServiceRoomKind(ClinicalTask task) => task.Kind switch

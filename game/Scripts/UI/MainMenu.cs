@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using BlueprintHospital.Core;
 using BlueprintHospital.Simulation.Simulation;
@@ -162,6 +163,67 @@ public partial class MainMenu : Control
     /// <summary>The New Game major incidents choice (for the smoke test).</summary>
     public OptionButton? NewGameIncidents { get; private set; }
 
+    /// <summary>The New Game Career and Sandbox cards, and the Sandbox setup under them (for the smoke test and screenshots).</summary>
+    public Button? NewGameCareer { get; private set; }
+
+    public Button? NewGameSandbox { get; private set; }
+
+    public Control? NewGameSandboxSetup { get; private set; }
+
+    /// <summary>Sandbox "Patients a day" choices: the label, and how busy A&amp;E is as a multiple of the usual day (about 34).</summary>
+    public static readonly (string Label, double Volume)[] SandboxVolumes =
+    {
+        ("Quiet (35)", 1.0),
+        ("Normal (100)", 3.0),
+        ("Busy (200)", 6.0),
+        ("Very busy (300)", 9.0),
+    };
+
+    /// <summary>A Sandbox "Rich" game's starting money.</summary>
+    public const long RichStart = 5_000_000;
+
+    /// <summary>A row of toggle buttons where one is picked, styled like the New Game panel's other choices.</summary>
+    private static HBoxContainer Segmented(string[] labels, int selected, Action<int> picked, int minWidth)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 6);
+        var group = new ButtonGroup();
+        for (var i = 0; i < labels.Length; i++)
+        {
+            var index = i;
+            var option = new Button
+            {
+                Text = labels[i],
+                ToggleMode = true,
+                ButtonGroup = group,
+                ThemeTypeVariation = UiStyle.Secondary,
+                CustomMinimumSize = new Vector2(minWidth, 34),
+                FocusMode = FocusModeEnum.None,
+            };
+            option.Toggled += on =>
+            {
+                if (on)
+                {
+                    picked(index);
+                }
+
+                var box = UiStyle.Box(on ? UiStyle.BlueTint : UiStyle.Surface, 8, on ? UiStyle.Blue : UiStyle.Border, 8);
+                foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+                {
+                    option.AddThemeStyleboxOverride(state, box);
+                }
+            };
+            row.AddChild(option);
+            option.ButtonPressed = i == selected;
+            if (i != selected)
+            {
+                option.EmitSignal(BaseButton.SignalName.Toggled, false);
+            }
+        }
+
+        return row;
+    }
+
     public void ShowNewGame()
     {
         var panel = new ModalPanel();
@@ -172,12 +234,16 @@ public partial class MainMenu : Control
         panel.Content.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
         panel.Content.AddChild(UiStyle.Body("How do you want to start?"));
 
-        var start = StartingHospital.SmallEmergency;
         var type = GameType.Career;
+        var sandboxStart = 1;     // 0 empty plot, 1 small A&E with a team, 2 the ready-made 3-floor hospital
+        var money = 0;            // 0 normal, 1 rich, 2 unlimited
+        var volume = 1;           // index into SandboxVolumes
         var choices = new VBoxContainer();
         choices.AddThemeConstantOverride("separation", 8);
         var group = new ButtonGroup();
-        Button Choice(string title, string detail, StartingHospital value, GameType gameType = GameType.Sandbox)
+        var sandboxSetup = new VBoxContainer { Visible = false };
+        sandboxSetup.AddThemeConstantOverride("separation", 6);
+        Button Choice(string title, string detail, GameType gameType)
         {
             var button = new Button
             {
@@ -194,8 +260,8 @@ public partial class MainMenu : Control
             {
                 if (on)
                 {
-                    start = value;
                     type = gameType;
+                    sandboxSetup.Visible = gameType == GameType.Sandbox;
                 }
 
                 // The chosen card is tinted blue.
@@ -208,19 +274,26 @@ public partial class MainMenu : Control
             return button;
         }
 
-        var career = Choice("Career (recommended)", "Start at level 1 as a small walk-in centre with a team. Meet each level's goals to unlock more rooms, staff, patients and departments.", StartingHospital.SmallEmergency, GameType.Career);
-        var small = Choice("Sandbox: small A&E with a team", "Everything unlocked. Cubicles, resus, triage, offices and 9 staff. Patients start arriving straight away.", StartingHospital.SmallEmergency);
-        var empty = Choice("Sandbox: empty building", "Everything unlocked. Just the building and roads, with more money. Build and hire everything; A&E opens when it has a waiting room, a triage room, a cubicle, a nurse and a doctor.", StartingHospital.EmptyBuilding);
+        var career = Choice("Career (recommended)", $"Start on an empty plot and build a small A&E. Meet each level's goals to unlock a new department, with new illnesses, tests and staff: {GameManager.Instance.Database?.Levels.Count ?? 15} levels, from walk-in centre to major hospital.", GameType.Career);
+        var sandbox = Choice("Sandbox", "Everything unlocked. Build the hospital you want, your way.", GameType.Sandbox);
         choices.AddChild(career);
-        choices.AddChild(small);
-        choices.AddChild(empty);
+        choices.AddChild(sandbox);
         panel.Content.AddChild(choices);
         career.ButtonPressed = true;
-        foreach (var other in new[] { small, empty })
-        {
-            other.SetPressedNoSignal(false);
-            other.EmitSignal(BaseButton.SignalName.Toggled, false);
-        }
+        sandbox.SetPressedNoSignal(false);
+        sandbox.EmitSignal(BaseButton.SignalName.Toggled, false);
+        NewGameCareer = career;
+        NewGameSandbox = sandbox;
+
+        // Sandbox setup: how to start, how much money, and how busy A&E is.
+        sandboxSetup.AddChild(UiStyle.Body("Start with"));
+        sandboxSetup.AddChild(Segmented(new[] { "Empty plot", "Small A&E with a team", "Ready-made 3-floor hospital" }, sandboxStart, i => sandboxStart = i, 130));
+        sandboxSetup.AddChild(UiStyle.Body("Money"));
+        sandboxSetup.AddChild(Segmented(new[] { "Normal", "Rich (£5 million)", "Unlimited" }, money, i => money = i, 130));
+        sandboxSetup.AddChild(UiStyle.Body("Patients a day"));
+        sandboxSetup.AddChild(Segmented(SandboxVolumes.Select(v => v.Label).ToArray(), volume, i => volume = i, 94));
+        panel.Content.AddChild(sandboxSetup);
+        NewGameSandboxSetup = sandboxSetup;
 
         // How often patients already in a bed have a sudden emergency (a fall, sepsis, a heart attack...).
         panel.Content.AddChild(new Control { CustomMinimumSize = new Vector2(0, 2) });
@@ -337,25 +410,27 @@ public partial class MainMenu : Control
         panel.Content.AddChild(incidentRow);
         NewGameIncidents = incidents;
 
-        var unlimited = new CheckBox
+        void Start()
         {
-            Text = "Unlimited money: keep building and hiring when the balance goes into the red",
-            FocusMode = FocusModeEnum.None,
-            TooltipText = "Money and finances are still counted and shown; you just can't run out.",
-        };
-        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" })
-        {
-            unlimited.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+            var seasonChoice = new SeasonChoice(seasons.ButtonPressed, month.Selected + 1, (MajorIncidentFrequency)incidents.Selected);
+            if (type == GameType.Career)
+            {
+                GameManager.Instance.StartNewGame(name.Text, StartingHospital.EmptyBuilding, false, emergencies, GameType.Career, chooseSite: true, seasons: seasonChoice);
+                return;
+            }
+
+            var patientVolume = SandboxVolumes[volume].Volume;
+            long? startingMoney = money == 1 ? RichStart : null;
+            if (sandboxStart == 2)
+            {
+                GameManager.Instance.LoadExampleHospital(patientVolume, startingMoney, money == 2);
+                return;
+            }
+
+            GameManager.Instance.StartNewGame(name.Text, sandboxStart == 0 ? StartingHospital.EmptyBuilding : StartingHospital.SmallEmergency, money == 2, emergencies, GameType.Sandbox,
+                chooseSite: true, seasons: seasonChoice, patientVolume: patientVolume, startingMoney: startingMoney);
         }
 
-        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color" })
-        {
-            unlimited.AddThemeColorOverride(state, UiStyle.TextDark);
-        }
-
-        panel.Content.AddChild(unlimited);
-
-        void Start() => GameManager.Instance.StartNewGame(name.Text, start, unlimited.ButtonPressed, emergencies, type, chooseSite: true, seasons: new SeasonChoice(seasons.ButtonPressed, month.Selected + 1, (MajorIncidentFrequency)incidents.Selected));
         name.TextSubmitted += _ => Start();
 
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };

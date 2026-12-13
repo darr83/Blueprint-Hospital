@@ -57,6 +57,12 @@ public sealed class ProgressionState
 
     /// <summary>The patient the tutorial follows (Tutorial games only).</summary>
     public int? TutorialFirstPatientId { get; init; }
+
+    /// <summary>
+    /// Which set of Career levels the save was made with: 0 (left out) for the first 10-level Career, 2 for the
+    /// 15-level one. Older Career saves move to the matching new level when loaded.
+    /// </summary>
+    public int LevelSet { get; init; }
 }
 
 /// <summary>
@@ -73,6 +79,28 @@ public sealed partial class HospitalSimulation
     private DateTime _nextProgressCheck;
     private DateTime _levelReachedAt;
     private bool _scriptedIncidentDone;
+    private bool _restartLevelGoals;
+
+    /// <summary>The set of Career levels this version has (see <see cref="ProgressionState.LevelSet"/>).</summary>
+    public const int CurrentLevelSet = 2;
+
+    /// <summary>
+    /// Where a Career save from the first 10-level Career carries on: the new level that unlocks the same things
+    /// (old level 2, the emergency department with ambulances and majors, is new level 3, and so on).
+    /// </summary>
+    public static int NewLevelForOldLevel(int oldLevel) => oldLevel switch
+    {
+        <= 1 => 1,
+        2 => 3,
+        3 => 4,
+        4 => 5,
+        5 => 6,
+        6 => 7,
+        7 => 8,
+        8 => 10,
+        9 => 13,
+        _ => 15,
+    };
 
     /// <summary>Sandbox or Career.</summary>
     public GameType Type { get; private set; }
@@ -182,23 +210,101 @@ public sealed partial class HospitalSimulation
     public const int AdultAge = 16;
 
     /// <summary>
-    /// Whether patients with a condition come in at this level: conditions of departments the hospital
-    /// has opened (A&amp;E always is), or ones A&amp;E can sort out and send home with only tests this
-    /// level has unlocked (a broken wrist once X-ray is unlocked); no one who starts very ill until red
-    /// patients are unlocked, and no conditions only children get until children are unlocked. The
-    /// Paediatrics department's own illnesses wait until it is open, so earlier levels keep their mix.
+    /// In a Career game, the share of patients who come with something the hospital can already treat. The rest need a
+    /// department, room or test the player hasn't got yet: they are seen and kept safe, then transferred out.
+    /// </summary>
+    public const double TreatableShare = 0.9;
+
+    /// <summary>How many levels ahead a patient the hospital can't treat yet may come from.</summary>
+    public const int BeyondCareLevelsAhead = 4;
+
+    /// <summary>Set for each Career arrival: true for the one in ten made from conditions the hospital can't treat yet.</summary>
+    private bool _arrivalBeyondCare;
+
+    /// <summary>
+    /// Whether patients with a condition come in now. Career: no one sicker or younger than the level allows, and
+    /// (nine times in ten) only conditions the hospital can treat with what it has built (see <see cref="CanTreatNow"/>),
+    /// otherwise ones it can't treat yet but will within a few levels. The tutorial: conditions of departments the
+    /// hospital has opened, or ones A&amp;E sends home whose tests need only rooms it has built.
     /// </summary>
     private bool CanArriveAtThisLevel(ConditionDefinition condition) =>
-        !LimitsPatients || ((IsDepartmentOpen(condition.Department) || (CanBeSentHomeFromEmergency(condition) && condition.Department is not (PaediatricsDepartmentId or MentalHealthDepartmentId)))
-                      && (IsFeatureOn(LevelFeatures.RedPatients) || condition.InitialSeverity.Length < 2 || condition.InitialSeverity[1] <= MaxSeverityBeforeRedPatients)
-                      && (IsFeatureOn(LevelFeatures.Children) || condition.AgeRange.Length < 2 || condition.AgeRange[1] >= AdultAge));
+        !LimitsPatients || (WithinLevelLimits(condition)
+                            && (IsTutorial ? TutorialCanTreat(condition) : _arrivalBeyondCare ? IsBeyondCareCandidate(condition) : CanTreatNow(condition)));
 
-    /// <summary>A condition A&amp;E treats and sends home, whose tests all need only rooms unlocked at this level.</summary>
-    private bool CanBeSentHomeFromEmergency(ConditionDefinition condition) =>
-        condition.Disposition == Disposition.Discharge
-        && condition.KeyInvestigations.All(id => !Database.Investigations.TryGetValue(id, out var test) || test.Room is not { } room
-                                                 || (IsTutorial ? UsableSpaces.Any(s => s.Kind == room)
-                                                     : Database.RoomTemplates.Values.Any(t => t.Kind == room && IsRoomUnlocked(t.Id))));
+    /// <summary>No one who starts very ill until red patients are unlocked, and no conditions only children get until children are.</summary>
+    private bool WithinLevelLimits(ConditionDefinition condition) =>
+        (IsFeatureOn(LevelFeatures.RedPatients) || condition.InitialSeverity.Length < 2 || condition.InitialSeverity[1] <= MaxSeverityBeforeRedPatients)
+        && (IsFeatureOn(LevelFeatures.Children) || condition.AgeRange.Length < 2 || condition.AgeRange[1] >= AdultAge);
+
+    private bool TutorialCanTreat(ConditionDefinition condition) =>
+        IsDepartmentOpen(condition.Department)
+        || (condition.Disposition == Disposition.Discharge && condition.Department is not (PaediatricsDepartmentId or MentalHealthDepartmentId)
+            && condition.KeyInvestigations.All(id => !Database.Investigations.TryGetValue(id, out var test) || test.Room is not { } room || UsableSpaces.Any(s => s.Kind == room)));
+
+    /// <summary>
+    /// Whether the hospital can look after a condition with what it has now: its department is open (or A&amp;E can
+    /// treat it and send the patient home, outside Paediatrics and Mental Health), and every key test can be done:
+    /// unlocked at this level and, if it needs a room, with that room built.
+    /// </summary>
+    public bool CanTreatNow(ConditionDefinition condition) =>
+        (IsDepartmentOpen(condition.Department)
+         || (condition.Disposition == Disposition.Discharge && condition.Department is not (PaediatricsDepartmentId or MentalHealthDepartmentId) && Database.Departments.ContainsKey(condition.Department)
+             && IsDepartmentOpen(EmergencyDepartmentLayout.Department)))
+        && condition.KeyInvestigations.All(TestPossibleHere);
+
+    private bool TestPossibleHere(string id) =>
+        !Database.Investigations.TryGetValue(id, out var test)
+        || (IsTestUnlocked(id) && (test.Room is not { } room || UsableSpaces.Any(s => s.Kind == room)));
+
+    /// <summary>A condition the hospital can't treat yet but will within a few levels (never women in labour or planned patients).</summary>
+    private bool IsBeyondCareCandidate(ConditionDefinition condition) =>
+        !condition.IsMaternity && !condition.IsPlanned && !CanTreatNow(condition) && CareGap(condition).Level <= Level + BeyondCareLevelsAhead;
+
+    /// <summary>
+    /// What the hospital is missing to treat a condition, in words ("Acute Medicine", "an X-ray room", "blood tests"),
+    /// and the level that unlocks it (the current level or lower if it is unlocked but not built or opened yet).
+    /// </summary>
+    public (int Level, string What) CareGap(ConditionDefinition condition)
+    {
+        var gaps = new List<(int Level, string What)>();
+        var department = condition.Department;
+        var viaEmergency = condition.Disposition == Disposition.Discharge && department is not (PaediatricsDepartmentId or MentalHealthDepartmentId);
+        if (!IsDepartmentOpen(department) && !viaEmergency && Database.Departments.TryGetValue(department, out var dept))
+        {
+            gaps.Add((LevelOfDepartment(department), dept.Name));
+        }
+
+        foreach (var id in condition.KeyInvestigations.Where(id => !TestPossibleHere(id)))
+        {
+            var test = Database.Investigations[id];
+            if (test.Room is { } room)
+            {
+                var template = Database.RoomTemplates.Values.Where(t => t.Kind == room).OrderBy(t => LevelOfRoom(t.Id)).ThenBy(t => t.Id, StringComparer.Ordinal).FirstOrDefault();
+                gaps.Add((template is null ? 0 : LevelOfRoom(template.Id), template is null ? test.Name : WithArticle(template.Name)));
+            }
+            else
+            {
+                gaps.Add((LevelOfTest(id), IsBloodTest(test) ? "blood tests" : test.Name));
+            }
+        }
+
+        return gaps.Count == 0 ? (0, string.Empty) : gaps.OrderByDescending(g => g.Level).First();
+
+        static bool IsBloodTest(InvestigationDefinition test) => test.Category == InvestigationCategory.Blood;
+
+        // "an X-ray room", "a CT scanner", "an EEG room".
+        static string WithArticle(string name)
+        {
+            var lower = name.Length > 1 && char.IsLower(name[1]) ? char.ToLowerInvariant(name[0]) + name[1..] : name;
+            return ("aeiouAEIOUX".Contains(name[0]) ? "an " : "a ") + lower;
+        }
+    }
+
+    /// <summary>The level from which a bedside or lab test can be done, or 0 if no level lists it (then it always can).</summary>
+    public int LevelOfTest(string investigationId) => FirstLevel(l => l.Tests.Contains(investigationId));
+
+    /// <summary>Whether a test is unlocked: always in Sandbox; from its level in Career.</summary>
+    public bool IsTestUnlocked(string investigationId) => !IsCareer || LevelOfTest(investigationId) <= Level;
 
     /// <summary>
     /// Whether a newly made patient suits this level: an adult until children are unlocked, and no
@@ -301,6 +407,14 @@ public sealed partial class HospitalSimulation
         }
 
         _nextProgressCheck = Now.AddMinutes(1);
+        if (_restartLevelGoals)
+        {
+            // A save from the old Career: its goals were for the old level, so the new level's start from now.
+            _restartLevelGoals = false;
+            EnterLevel(Level, grant: false);
+            return;
+        }
+
         CountProfitableDays();
         if (NextLevel is { } next && Goals.All(g => g.Done))
         {
@@ -447,6 +561,13 @@ public sealed partial class HospitalSimulation
                 return new GoalProgress(goal, n, Fraction(n, goal.Target), n >= goal.Target, detail);
             }
 
+            case LevelGoalType.EmergencyOpen:
+            {
+                var missing = ClosedReasons;
+                var done = missing.Count == 0;
+                return new GoalProgress(goal, done ? 1 : 0, done ? 1 : 1.0 / (missing.Count + 1), done, done ? "Open to patients" : "Still needs " + Join(missing));
+            }
+
             case LevelGoalType.Floors:
             {
                 var n = FloorCount;
@@ -479,13 +600,15 @@ public sealed partial class HospitalSimulation
         ScriptedIncidentDone = _scriptedIncidentDone,
         TutorialStep = TutorialStep,
         TutorialFirstPatientId = TutorialFirstPatientId,
+        LevelSet = CurrentLevelSet,
     };
 
     /// <summary>Puts back Career progress; a save without any is a Sandbox game.</summary>
     private void RestoreProgression(ProgressionState? state)
     {
         Type = state?.Type ?? GameType.Sandbox;
-        Level = IsCareer ? Math.Clamp(state!.Level, 1, Database.Levels.Count) : 0;
+        var oldCareer = IsCareer && state!.LevelSet < CurrentLevelSet;
+        Level = IsCareer ? Math.Clamp(oldCareer ? NewLevelForOldLevel(state!.Level) : state!.Level, 1, Database.Levels.Count) : 0;
         TutorialStep = state?.TutorialStep ?? 0;
         TutorialFirstPatientId = state?.TutorialFirstPatientId;
         _levelBaselines.Clear();
@@ -502,5 +625,6 @@ public sealed partial class HospitalSimulation
         _levelReachedAt = state?.LevelReachedAt ?? Now;
         _scriptedIncidentDone = state?.ScriptedIncidentDone ?? false;
         _nextProgressCheck = default;
+        _restartLevelGoals = oldCareer;
     }
 }

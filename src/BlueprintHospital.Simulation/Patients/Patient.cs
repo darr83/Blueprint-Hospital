@@ -510,6 +510,15 @@ public sealed class Patient : Agent
     /// <summary>Brought in by the police, and a police officer stays with them while they are in A&amp;E.</summary>
     public bool PoliceEscort { get; set; }
 
+    /// <summary>
+    /// Career: came with something the hospital can't treat yet; what it is missing ("Acute Medicine", "an X-ray room").
+    /// They are seen and kept safe, then transferred out. Null for everyone else.
+    /// </summary>
+    public string? BeyondCare { get; set; }
+
+    /// <summary>Career: the level that unlocks what <see cref="BeyondCare"/> names (the current level or lower if it is unlocked but not built).</summary>
+    public int BeyondCareLevel { get; set; }
+
     /// <summary>Came in with a firefighter (a major incident casualty brought out by the fire service), who stays until the handover.</summary>
     public bool FireCrewEscort { get; set; }
 
