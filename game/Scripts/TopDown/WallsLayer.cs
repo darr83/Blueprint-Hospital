@@ -24,6 +24,8 @@ public partial class WallsLayer : Node2D
     private static readonly Color ShellTop = new("#3F4A54");
     private static readonly Color TopOutline = new("#2C3640");
     private static readonly Color Glass = new("#A9D8EF");
+    private static readonly Color FrostedGlass = new("#E2EEF4");
+    private static readonly Color BlindSlats = new("#F4F6F8", 0.85f);
     private const double EdgeWidth = 0.045;
 
     private HospitalSimulation _sim = null!;
@@ -177,21 +179,39 @@ public partial class WallsLayer : Node2D
             }
         }
 
-        foreach (var (x, y, horizontal) in fronts.Glass.Keys)
+        foreach (var ((x, y, horizontal), panel) in fronts.Glass)
         {
+            // Seen from above the window style shows as the glass's tint and width, with blinds as fine slats.
+            var style = panel.Windows;
+            var half = style switch { WindowStyle.Tall => 0.12, WindowStyle.HighLevel => 0.07, _ => 0.1 };
+            var glass = style == WindowStyle.Frosted ? FrostedGlass : Glass;
             if (horizontal)
             {
-                p.Rect(x, y - 0.1, 1, 0.2, Glass);
-                p.Line(x, y - 0.1, x + 1, y - 0.1, WallEdge, 0.025);
-                p.Line(x, y + 0.1, x + 1, y + 0.1, WallEdge, 0.025);
-                p.Line(x + 0.5, y - 0.1, x + 0.5, y + 0.1, WallEdge, 0.025);
+                p.Rect(x, y - half, 1, 2 * half, glass);
+                p.Line(x, y - half, x + 1, y - half, WallEdge, 0.025);
+                p.Line(x, y + half, x + 1, y + half, WallEdge, 0.025);
+                p.Line(x + 0.5, y - half, x + 0.5, y + half, WallEdge, 0.025);
+                if (style == WindowStyle.Blinds)
+                {
+                    for (var k = 1; k < 8; k++)
+                    {
+                        p.Line(x + (k / 8.0), y - half, x + (k / 8.0), y + half, BlindSlats, 0.02);
+                    }
+                }
             }
             else
             {
-                p.Rect(x - 0.1, y, 0.2, 1, Glass);
-                p.Line(x - 0.1, y, x - 0.1, y + 1, WallEdge, 0.025);
-                p.Line(x + 0.1, y, x + 0.1, y + 1, WallEdge, 0.025);
-                p.Line(x - 0.1, y + 0.5, x + 0.1, y + 0.5, WallEdge, 0.025);
+                p.Rect(x - half, y, 2 * half, 1, glass);
+                p.Line(x - half, y, x - half, y + 1, WallEdge, 0.025);
+                p.Line(x + half, y, x + half, y + 1, WallEdge, 0.025);
+                p.Line(x - half, y + 0.5, x + half, y + 0.5, WallEdge, 0.025);
+                if (style == WindowStyle.Blinds)
+                {
+                    for (var k = 1; k < 8; k++)
+                    {
+                        p.Line(x - half, y + (k / 8.0), x + half, y + (k / 8.0), BlindSlats, 0.02);
+                    }
+                }
             }
         }
     }
@@ -226,23 +246,71 @@ public partial class WallsLayer : Node2D
         }
     }
 
+    /// <summary>How many tiles of outside window were drawn, for checks.</summary>
+    public int WindowCount { get; private set; }
+
+    /// <summary>
+    /// The windows in the outside walls: the same tiles that have windows in 3D, glazed in the style of
+    /// the room behind them (frosted, with blinds, or none), so both views match.
+    /// </summary>
     private void Windows(Pen p)
     {
-        foreach (var run in Plan.Walls.Where(w => w.Shell))
+        WindowCount = 0;
+        var site = _sim.Site;
+        var spaces = _world.ViewSpaces.ToList();
+        var shift = (int)Math.Round(IsoDraw.FloorShift);
+        bool Inside(int x, int y) => World3D.Outside3D.IsBuildingFloor(site, x, y - shift);
+        CareSpace? RoomAt(int x, int y) => spaces.Where(s => x >= s.Rect.X && x < s.Rect.Right && y >= s.Rect.Y && y < s.Rect.Bottom).OrderBy(s => s.Rect.Area).FirstOrDefault();
+        const double half = 0.13;
+        foreach (var (x, y, horizontal) in _world.WallEdges)
         {
-            var n = run.Length / 6;
-            for (var i = 0; i < n; i++)
+            var (inA, inB) = horizontal ? (Inside(x, y - 1), Inside(x, y)) : (Inside(x - 1, y), Inside(x, y));
+            if (inA == inB || World3D.Outside3D.WindowSpan(horizontal ? x : y) is not { } span)
             {
-                var a = ((double)run.Length / n * (i + 0.5)) - 1.6;
-                if (run.Horizontal)
+                continue;
+            }
+
+            var (rx, ry) = horizontal ? (x, inB ? y : y - 1) : (inB ? x : x - 1, y);
+            var room = RoomAt(rx, ry);
+            var toilet = room is { Kind: CareSpaceKind.Toilets or CareSpaceKind.AccessibleToilet or CareSpaceKind.StaffToilet };
+            if (room is not null && (room.IsShaft || (RoomFronts.KeepsSolid(room) && !toilet)))
+            {
+                continue;
+            }
+
+            var style = toilet ? WindowStyle.Frosted : room is null ? WindowStyle.Standard : DecorArt.LookOf(_sim, room).Windows;
+            if (style == WindowStyle.Solid)
+            {
+                continue;
+            }
+
+            WindowCount++;
+            var glass = style == WindowStyle.Frosted ? FrostedGlass : Glass;
+            var (a0, a1) = span;
+            if (horizontal)
+            {
+                p.Rect(x + a0, y - half, a1 - a0, 2 * half, glass);
+                p.Line(x + a0, y - half, x + a1, y - half, WallEdge, 0.03);
+                p.Line(x + a0, y + half, x + a1, y + half, WallEdge, 0.03);
+                if (style == WindowStyle.Blinds)
                 {
-                    p.Round(run.X + a, run.Y - 0.13, 3.2, 0.26, 0.03, Glass, WallEdge, 0.03);
-                    p.Line(run.X + a + 1.6, run.Y - 0.13, run.X + a + 1.6, run.Y + 0.13, WallEdge, 0.03);
+                    for (var k = 1; k < 6; k++)
+                    {
+                        p.Line(x + a0 + ((a1 - a0) * k / 6), y - half, x + a0 + ((a1 - a0) * k / 6), y + half, BlindSlats, 0.02);
+                    }
                 }
-                else
+            }
+            else
+            {
+                p.Rect(x - half, y + a0, 2 * half, a1 - a0, glass);
+                p.Line(x - half, y + a0, x - half, y + a1, WallEdge, 0.03);
+                p.Line(x + half, y + a0, x + half, y + a1, WallEdge, 0.03);
+                if (style == WindowStyle.Blinds)
                 {
-                    p.Round(run.X - 0.13, run.Y + a, 0.26, 3.2, 0.03, Glass, WallEdge, 0.03);
-                    p.Line(run.X - 0.13, run.Y + a + 1.6, run.X + 0.13, run.Y + a + 1.6, WallEdge, 0.03);
+                    for (var k = 1; k < 6; k++)
+                    {
+                        p.Line(x - half, y + a0 + ((a1 - a0) * k / 6), x + half, y + a0 + ((a1 - a0) * k / 6), BlindSlats, 0.02);
+                    }
                 }
             }
         }
@@ -427,8 +495,6 @@ public partial class WallsLayer : Node2D
 /// </summary>
 public partial class DoorsLayer : Node2D
 {
-    private static readonly Color Leaf = new("#D9B88A");
-
     /// <summary>The widest doorway that still gets door leaves, in tiles.</summary>
     public const int MaxDoorTiles = 4;
 
@@ -484,10 +550,12 @@ public partial class DoorsLayer : Node2D
 
             var leaves = (kind == RoomSigns.DoorKind.Double && run.Length >= 2) || run.Length > 2 ? 2 : 1;
             var length = (double)run.Length / leaves;
-            Swing(p, run, run.X, run.Y, 1, into, length, open);
+            var style = DecorArt.LookOf(_world.Simulation, room).Door;
+            var (face, edge, _) = DecorArt.DoorColours(room, style);
+            Swing(p, run, run.X, run.Y, 1, into, length, open, face, edge, style);
             if (leaves == 2)
             {
-                Swing(p, run, run.Horizontal ? run.X + run.Length : run.X, run.Horizontal ? run.Y : run.Y + run.Length, -1, into, length, open);
+                Swing(p, run, run.Horizontal ? run.X + run.Length : run.X, run.Horizontal ? run.Y : run.Y + run.Length, -1, into, length, open, face, edge, style);
             }
         }
     }
@@ -531,7 +599,7 @@ public partial class DoorsLayer : Node2D
     }
 
     /// <summary>One leaf hinged at (hx, hy), closed along the wall in direction <paramref name="along"/>, swinging into the room.</summary>
-    private void Swing(Pen p, WallRun run, double hx, double hy, int along, int into, double length, float open)
+    private void Swing(Pen p, WallRun run, double hx, double hy, int along, int into, double length, float open, Color face, Color edge, DoorStyle style)
     {
         var closed = run.Horizontal ? (along > 0 ? 0 : Math.PI) : (along > 0 ? Math.PI / 2 : -Math.PI / 2);
         var turn = (run.Horizontal ? 1 : -1) * along * into;
@@ -542,8 +610,17 @@ public partial class DoorsLayer : Node2D
         }
 
         var (ex, ey) = (hx + (Math.Cos(a) * length), hy + (Math.Sin(a) * length));
-        p.Line(hx, hy, ex, ey, Pen.Outline(Leaf), 0.17);
-        p.Line(hx + (Math.Cos(a) * 0.03), hy + (Math.Sin(a) * 0.03), hx + (Math.Cos(a) * (length - 0.03)), hy + (Math.Sin(a) * (length - 0.03)), Leaf, 0.11);
+        p.Line(hx, hy, ex, ey, Pen.Outline(edge), 0.17);
+        p.Line(hx + (Math.Cos(a) * 0.03), hy + (Math.Sin(a) * 0.03), hx + (Math.Cos(a) * (length - 0.03)), hy + (Math.Sin(a) * (length - 0.03)), face, 0.11);
+        if (style == DoorStyle.Glazed)
+        {
+            // A glass leaf: the pane runs down the middle of its aluminium frame.
+            p.Line(hx + (Math.Cos(a) * 0.1), hy + (Math.Sin(a) * 0.1), hx + (Math.Cos(a) * (length - 0.1)), hy + (Math.Sin(a) * (length - 0.1)), SlideGlass, 0.05);
+        }
+        else if (style == DoorStyle.Hygienic)
+        {
+            p.Circle(hx + (Math.Cos(a) * length * 0.5), hy + (Math.Sin(a) * length * 0.5), 0.05, SlideGlass);
+        }
         p.Circle(hx, hy, 0.07, WallsLayer.WallEdge);
         LeafCount++;
     }

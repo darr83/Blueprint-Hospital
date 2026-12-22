@@ -2123,6 +2123,8 @@ public partial class SmokeTest : Node
         _decorStartVersion = (hospital.World.StaticVersion, hospital.World.DecorVersion);
         hospital.Hud.Decorate.PickFloor(Simulation.Hospital.FloorFinish.CarpetTiles, "#8FA7B8");
         hospital.Hud.Decorate.PickWalls(Simulation.Hospital.WallFinish.Stripe, "#DCEBF5");
+        hospital.Hud.Decorate.PickDoor(Simulation.Hospital.DoorStyle.Glazed);
+        hospital.Hud.Decorate.PickWindows(Simulation.Hospital.WindowStyle.Blinds);
         Check(sim.DecorOf(room) == before, "Picking a finish should not pay for it before Apply.");
         Check(DecorArt.Preview is { } preview && preview.RoomId == room.Id, "Picking a finish should show it in the world.");
     }
@@ -2135,6 +2137,7 @@ public partial class SmokeTest : Node
         var cost = sim.DecorateCost(room, hospital.Hud.Decorate.Draft);
         hospital.Hud.Decorate.Apply();
         Check(sim.DecorOf(room).Floor == Simulation.Hospital.FloorFinish.CarpetTiles && sim.DecorOf(room).Walls == Simulation.Hospital.WallFinish.Stripe, "Apply did not redecorate the room.");
+        Check(sim.DecorOf(room).Door == Simulation.Hospital.DoorStyle.Glazed && sim.DecorOf(room).Windows == Simulation.Hospital.WindowStyle.Blinds, "Apply did not hang the new doors and windows.");
         Check(cost > 0 && sim.Balance == balance - cost, $"Redecorating should cost £{cost:N0}.");
         Check(DecorArt.Preview is null, "After Apply nothing should be left on trial.");
         Check(hospital.World.StaticVersion == _decorStartVersion.Static, "Trying out finishes should repaint floors and walls only, not rebuild the whole building (that made decorating lag).");

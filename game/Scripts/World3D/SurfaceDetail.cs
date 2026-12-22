@@ -139,7 +139,9 @@ public static class SurfaceDetail
     {
         FloorFinish.SafetyVinyl => SurfaceKind.Safety,
         FloorFinish.CeramicTiles or FloorFinish.Chequer => SurfaceKind.Ceramic,
-        FloorFinish.WoodPlanks => SurfaceKind.Wood,
+        FloorFinish.WoodPlanks or FloorFinish.Parquet => SurfaceKind.Wood,
+        FloorFinish.Marble => SurfaceKind.Ceramic,
+        FloorFinish.StuddedRubber => SurfaceKind.Rubber,
         FloorFinish.Terrazzo => SurfaceKind.Terrazzo,
         FloorFinish.CarpetTiles => SurfaceKind.Carpet,
         _ => SurfaceKind.Vinyl,
@@ -148,7 +150,7 @@ public static class SurfaceDetail
     /// <summary>The surface a wall finish is made of (wood panelling is mostly paint above a dado, so it stays paint).</summary>
     public static SurfaceKind Of(WallFinish finish) => finish switch
     {
-        WallFinish.Tiles => SurfaceKind.Glaze,
+        WallFinish.Tiles or WallFinish.Cladding => SurfaceKind.Glaze,
         _ => SurfaceKind.Paint,
     };
 
