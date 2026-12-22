@@ -56,7 +56,8 @@ public partial class LoadGamePanel : ModalPanel
         foreach (var slot in _slots)
         {
             var saved = slot.SavedAtUtc.ToLocalTime();
-            _list.AddItem($"{slot.HospitalName}  —  {slot.GameTime:ddd d MMM yyyy HH:mm}   (saved {saved:d MMM HH:mm})");
+            var kind = SaveManager.IsAutosave(slot.SlotName) ? "Autosave · " : slot.SlotName == SaveManager.QuickSaveSlot ? "Quick save · " : string.Empty;
+            _list.AddItem($"{kind}{slot.HospitalName}  —  {slot.GameTime:ddd d MMM yyyy HH:mm}   (saved {saved:d MMM HH:mm})");
         }
 
         _status.Text = _slots.Count == 0 ? "No saved games yet. Save from the pause menu (Esc) while playing." : string.Empty;
@@ -109,12 +110,15 @@ public partial class LoadGamePanel : ModalPanel
             return;
         }
 
-        if (!SaveManager.Delete(slot.SlotName))
+        AddChild(ConfirmPanel.Create("Delete this save?", $"\"{slot.HospitalName}\" saved {slot.SavedAtUtc.ToLocalTime():d MMM HH:mm} will be deleted for good.", ("Delete", () =>
         {
-            _status.Text = "Could not delete this save.";
-            return;
-        }
+            if (!SaveManager.Delete(slot.SlotName))
+            {
+                _status.Text = "Could not delete this save.";
+                return;
+            }
 
-        Refresh();
+            Refresh();
+        })));
     }
 }

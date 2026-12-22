@@ -203,6 +203,7 @@ public partial class SmokeTest : Node
                 scene.AddChild(load);
                 load.Close();
                 GD.Print("[smoke] Settings (with the minimum staff choice) and Load Game panels open and close.");
+                CheckReleaseScreens(scene);
                 foreach (var name in World3D.Models3D.All())
                 {
                     var model = World3D.Models3D.Make(name);
@@ -1181,6 +1182,7 @@ public partial class SmokeTest : Node
                 _savedChairs = hospital.Session.Simulation.Chairs.Count;
                 _savedFloors = hospital.Session.Simulation.FloorCount;
                 manager.SaveGame(SlotName, _savedCamera);
+                CheckSafeSaves(manager);
                 GD.Print("[smoke] Game saved.");
                 manager.LoadGame(SlotName);
                 _stage = Stage.WaitForLoad;
@@ -2803,6 +2805,76 @@ public partial class SmokeTest : Node
                 stack.Push(child);
             }
         }
+    }
+
+    /// <summary>Controls, Credits and the "are you sure?" box open, fit the screen and close.</summary>
+    private void CheckReleaseScreens(Node scene)
+    {
+        var screen = scene.GetViewport().GetVisibleRect().Size;
+        var controls = new UI.ControlsPanel();
+        scene.AddChild(controls);
+        Check(UI.ControlsPanel.Sections.Sum(s => s.Rows.Length) >= 30, "The Controls page is missing keys.");
+        var credits = new UI.CreditsPanel();
+        scene.AddChild(credits);
+        var text = credits.Text.GetParsedText();
+        Check(text.Contains("Godot Engine", StringComparison.Ordinal) && text.Contains("FreeType", StringComparison.Ordinal), "The Credits page is missing the Godot licence notices.");
+        Check(text.Contains("Open Font License", StringComparison.Ordinal), "The Credits page is missing the Inter font licence.");
+        var chosen = false;
+        var confirm = UI.ConfirmPanel.Create("Quit?", "Sure?", ("Yes", () => chosen = true), ("No", () => { }));
+        scene.AddChild(confirm);
+        confirm.Choices[0].EmitSignal(BaseButton.SignalName.Pressed);
+        Check(chosen, "The confirm box's first choice did nothing.");
+        Check(ProjectSettings.GetSetting("application/config/version").AsString() == "1.0.0", "The game version should be 1.0.0.");
+        // Every column of both pages is laid out by now; the next frame they are checked against the screen.
+        Callable.From(() =>
+        {
+            foreach (var panel in new Control[] { controls, credits })
+            {
+                var box = panel.GetChild<CenterContainer>(1).GetChild<Control>(0).GetGlobalRect();
+                Check(box.Position.Y >= 0 && box.End.Y <= screen.Y && box.End.X <= screen.X, $"{panel.GetType().Name} is off the screen ({box}, screen {screen}).");
+            }
+
+            Screenshot("01b_controls");
+            controls.Close();
+            credits.Close();
+        }).CallDeferred();
+        GD.Print("[smoke] Controls, Credits and confirm boxes open and close.");
+    }
+
+    /// <summary>
+    /// Saving again keeps the save before it as a backup, a damaged save is read from that backup, and autosave
+    /// writes a rolling slot.
+    /// </summary>
+    private void CheckSafeSaves(GameManager manager)
+    {
+        manager.SaveGame(SlotName, _savedCamera);
+        var path = SaveManager.PathFor(SaveSerializer.ToSlotName(SlotName));
+        Check(FileAccess.FileExists(path + ".bak"), "Saving over a save did not keep a backup.");
+        Check(!FileAccess.FileExists(path + ".tmp"), "A save left its temporary file behind.");
+        var good = FileAccess.GetFileAsString(path);
+        using (var broken = FileAccess.Open(path, FileAccess.ModeFlags.Write))
+        {
+            broken.StoreString(good[..(good.Length / 2)]);
+        }
+
+        Check(SaveManager.Read(SaveSerializer.ToSlotName(SlotName)).HospitalName == "Smoke Test General", "A damaged save was not read from its backup.");
+        using (var fixedFile = FileAccess.Open(path, FileAccess.ModeFlags.Write))
+        {
+            fixedFile.StoreString(good);
+        }
+
+        // Only on a machine with no autosaves of its own (CI), so a player's autosaves are never touched.
+        if (SaveManager.AutosaveSlots.All(s => !SaveManager.Exists(s)))
+        {
+            manager.AllowSaveInSmokeTest();
+            Check(manager.Autosave(announce: true), "Autosave did not write.");
+            Check(SaveManager.Exists(SaveManager.AutosaveSlots[0]), "Autosave did not use the first slot.");
+            Check(SaveManager.NextAutosaveSlot() == SaveManager.AutosaveSlots[1], "Autosave does not roll on to the next slot.");
+            SaveManager.Delete(SaveManager.AutosaveSlots[0]);
+            GD.Print("[smoke] Autosave writes rolling slots.");
+        }
+
+        GD.Print("[smoke] Saves keep a backup and survive a damaged file.");
     }
 
     private static void Check(bool condition, string message)

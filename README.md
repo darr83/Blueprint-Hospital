@@ -927,3 +927,18 @@ withhold it if they match. Patient allergies come from `game/Data/PatientBackgro
 
 All sizes are stored in metres. One grid tile is **0.5 m × 0.5 m** (`Units.MetresPerTile`).
 The starter hospital building is 30 m × 20 m on an 80 m × 60 m site.
+
+## Releasing a Windows build
+
+The game is at version 1.0.0 (`application/config/version` in `game/project.godot`; the Windows file
+version is in `game/export_presets.cfg`).
+
+- **From GitHub:** Actions → *Windows build* → *Run workflow* builds the game, runs the tests and smoke
+  tests, and uploads `BlueprintHospital-<version>-windows` as a download. Pushing a tag such as `v1.0.0`
+  does the same and attaches the zip to a GitHub release.
+- **From the Godot editor:** install the 4.7.2 .NET export templates (Editor → Manage Export Templates),
+  then Project → Export → *Windows Desktop* → Export Project.
+
+`README-PLAYERS.txt` is copied into the build as `README.txt`. Saves live in
+`%APPDATA%\Godot\app_userdata\Blueprint Hospital\saves`; the game keeps three rolling autosaves, a
+quick save (F5 / F9) and a `.bak` of the previous version of every save.

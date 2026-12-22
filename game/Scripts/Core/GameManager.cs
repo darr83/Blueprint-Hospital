@@ -41,6 +41,11 @@ public partial class GameManager : Node
         Settings = GameSettings.Load();
         Settings.Apply(GetTree());
 
+        // Closing the window mid-game autosaves first (see _Notification), so nothing is lost.
+        GetTree().AutoAcceptQuit = false;
+        ProcessMode = ProcessModeEnum.Always;
+        AddChild(_toastLayer);
+
         // Smooth (Linear) texture filtering for every 2D and HUD texture. Set here as well as in project.godot,
         // because the Godot editor drops that line on a re-save (Linear is its default value).
         GetTree().Root.CanvasItemDefaultTextureFilter = Viewport.DefaultCanvasItemTextureFilter.Linear;
@@ -155,26 +160,213 @@ public partial class GameManager : Node
         ChangeScene(HospitalScene);
     }
 
-    public void SaveGame(string displayName, CameraState camera)
+    public void SaveGame(string displayName, CameraState camera) => SaveToSlot(SaveSerializer.ToSlotName(displayName), camera);
+
+    private void SaveToSlot(string slot, CameraState camera)
     {
         if (Session is null)
         {
             throw new InvalidOperationException("There is no game in progress to save.");
         }
 
-        SaveManager.Write(SaveSerializer.ToSlotName(displayName), Session.CreateSave(camera));
+        SaveManager.Write(slot, Session.CreateSave(camera));
+        LastSavedAt = Time.GetTicksMsec();
+        _sinceAutosave = 0;
+    }
+
+    /// <summary>Real time (ms since launch) of the last save of this game, or of its start or load.</summary>
+    public ulong LastSavedAt { get; private set; }
+
+    /// <summary>Whole real minutes since the game was last saved, started or loaded.</summary>
+    public int MinutesSinceSave => (int)((Time.GetTicksMsec() - LastSavedAt) / 60000);
+
+    /// <summary>Supplies where the camera is looking, for saves made outside the hospital scene's own menus.</summary>
+    public Func<CameraState>? CameraSource { get; set; }
+
+    /// <summary>
+    /// True when the game in progress can be saved: not on the menu, not while the site plan is being chosen and
+    /// not in the tutorial, which always starts afresh.
+    /// </summary>
+    public bool CanSave => Session is not null && SitePlanning is null && !Session.Simulation.IsTutorial;
+
+    /// <summary>Real seconds of unpaused play since the last autosave.</summary>
+    private double _sinceAutosave;
+
+    /// <summary>Writes the next rolling autosave. Returns false when there is nothing to save or the write failed.</summary>
+    public bool Autosave(bool announce = true)
+    {
+        if (!CanSave || IsSmokeTest && !_allowSmokeAutosave)
+        {
+            return false;
+        }
+
+        try
+        {
+            SaveToSlot(SaveManager.NextAutosaveSlot(), CameraSource?.Invoke() ?? Session!.InitialCamera ?? new CameraState(0, 0, 1));
+            if (announce)
+            {
+                ShowToast("Autosaved");
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"Autosave failed: {ex.Message}");
+            ShowToast("Autosave failed: " + ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>Lets the smoke test exercise autosave, quick save and quick load.</summary>
+    private bool _allowSmokeAutosave;
+
+    public void AllowSaveInSmokeTest() => _allowSmokeAutosave = true;
+
+    /// <summary>F5: saves to the quick save slot.</summary>
+    public void QuickSave()
+    {
+        if (!CanSave)
+        {
+            ShowToast("This game can't be saved yet");
+            return;
+        }
+
+        try
+        {
+            SaveToSlot(SaveManager.QuickSaveSlot, CameraSource?.Invoke() ?? new CameraState(0, 0, 1));
+            ShowToast("Quick saved (F9 to load)");
+        }
+        catch (Exception ex)
+        {
+            ShowToast("Could not save: " + ex.Message);
+        }
+    }
+
+    /// <summary>F9: loads the quick save, if there is one.</summary>
+    public void QuickLoad()
+    {
+        if (!SaveManager.Exists(SaveManager.QuickSaveSlot))
+        {
+            ShowToast("No quick save yet. Press F5 to make one.");
+            return;
+        }
+
+        try
+        {
+            LoadGame(SaveManager.QuickSaveSlot);
+            ShowToast("Quick save loaded");
+        }
+        catch (Exception ex)
+        {
+            ShowToast("Could not load the quick save: " + ex.Message);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        var minutes = Settings.AutosaveMinutes;
+        if (minutes <= 0 || !CanSave || GetTree().Paused || Session!.Clock.IsPaused)
+        {
+            return;
+        }
+
+        _sinceAutosave += delta;
+        if (_sinceAutosave >= minutes * 60.0)
+        {
+            Autosave();
+        }
+    }
+
+    /// <summary>The speed the game ran at before its window went into the background (null when not paused for that).</summary>
+    private SimulationSpeed? _speedBeforeBackground;
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationApplicationFocusOut && Settings.PauseInBackground && Session is { } s && !s.Clock.IsPaused && !IsSmokeTest)
+        {
+            _speedBeforeBackground = s.Clock.Speed;
+            s.Clock.SetSpeed(SimulationSpeed.Paused);
+            return;
+        }
+
+        if (what == NotificationApplicationFocusIn && _speedBeforeBackground is { } speed)
+        {
+            _speedBeforeBackground = null;
+            if (Session is { } session && session.Clock.IsPaused)
+            {
+                session.Clock.SetSpeed(speed);
+            }
+
+            return;
+        }
+
+        if (what != NotificationWMCloseRequest)
+        {
+            return;
+        }
+
+        // The window's close button: keep the game in progress as an autosave, then quit.
+        if (CanSave && MinutesSinceSave >= 1 && !IsSmokeTest)
+        {
+            Autosave(announce: false);
+        }
+
+        GetTree().Quit();
+    }
+
+    private readonly CanvasLayer _toastLayer = new() { Layer = 50 };
+    private PanelContainer? _toast;
+
+    /// <summary>A short message at the top of the screen that fades after a few seconds ("Autosaved").</summary>
+    public void ShowToast(string text)
+    {
+        (_toast?.GetParent() as Node)?.QueueFree();
+        var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        panel.AddThemeStyleboxOverride("panel", UI.UiStyle.Box(new Color("#1F2A33"), 10, null, 10));
+        var label = new Label { Text = text };
+        label.AddThemeColorOverride("font_color", Colors.White);
+        label.AddThemeFontSizeOverride("font_size", 15);
+        panel.AddChild(label);
+        // A full-width strip near the top, with the message centred in it.
+        var strip = new CenterContainer { AnchorRight = 1, OffsetTop = 64, OffsetBottom = 104, MouseFilter = Control.MouseFilterEnum.Ignore };
+        strip.AddChild(panel);
+        _toastLayer.AddChild(strip);
+        _toast = panel;
+        var tween = panel.CreateTween();
+        tween.TweenInterval(2.2);
+        tween.TweenProperty(panel, "modulate:a", 0.0, 0.6);
+        tween.TweenCallback(Callable.From(() =>
+        {
+            if (_toast == panel)
+            {
+                _toast = null;
+            }
+
+            strip.QueueFree();
+        }));
     }
 
     public void ReturnToMainMenu()
     {
+        _speedBeforeBackground = null;
         Session = null;
         SitePlanning = null;
+        CameraSource = null;
         ChangeScene(MainMenuScene);
     }
 
     private void ChangeScene(string path)
     {
         GetTree().Paused = false;
+        if (path == HospitalScene)
+        {
+            // A game just started or loaded counts as saved.
+            LastSavedAt = Time.GetTicksMsec();
+            _sinceAutosave = 0;
+            _speedBeforeBackground = null;
+        }
+
         var error = GetTree().ChangeSceneToFile(path);
         if (error != Error.Ok)
         {
