@@ -196,5 +196,78 @@
       "planter",
       "garden_tree"
     ]
+  },
+  {
+    "id": "mental_health_activity_room",
+    "name": "Activity room",
+    "category": "Mental Health",
+    "description": "Where the occupational therapist runs groups for the mental health wards by day: art and crafts at the big table, a kitchen for cooking groups, and games. Patients who join a group settle faster than they would in the lounge. Closed when no occupational therapist is at work.",
+    "kind": "mental_health_activity_room",
+    "department": "mental_health",
+    "layout": "staff_room",
+    "sizes": [
+      {
+        "name": "Small",
+        "width_m": 5,
+        "length_m": 4
+      },
+      {
+        "name": "Standard",
+        "width_m": 7,
+        "length_m": 5
+      },
+      {
+        "name": "Large",
+        "width_m": 9,
+        "length_m": 6
+      }
+    ],
+    "min_width_m": 4,
+    "min_length_m": 4,
+    "max_width_m": 14,
+    "max_length_m": 10,
+    "door_width_m": 2.0,
+    "base_cost": 15000,
+    "cost_per_square_metre": 950,
+    "staffing": "Hire an occupational therapist from Recruitment (H) to run it. Groups run by day.",
+    "furniture": [
+      "staff_table",
+      "staff_chair",
+      "kitchenette",
+      "games_shelf"
+    ]
+  },
+  {
+    "id": "mental_health_quiet_room",
+    "name": "Quiet room",
+    "category": "Mental Health",
+    "description": "A small calm room for the mental health wards: soft chairs, low light and nothing else. Patients who are unsettled or distressed come here to get away from the noise, and settle faster. Needs no staff.",
+    "kind": "mental_health_quiet_room",
+    "department": "mental_health",
+    "layout": "staff_room",
+    "sizes": [
+      {
+        "name": "Small",
+        "width_m": 3,
+        "length_m": 3
+      },
+      {
+        "name": "Standard",
+        "width_m": 4,
+        "length_m": 3.5
+      }
+    ],
+    "min_width_m": 3,
+    "min_length_m": 3,
+    "max_width_m": 6,
+    "max_length_m": 6,
+    "door_width_m": 1.0,
+    "base_cost": 6000,
+    "cost_per_square_metre": 800,
+    "staffing": "No staff of its own: the ward team look in on patients here.",
+    "furniture": [
+      "lounge_chair",
+      "soft_sofa"
+    ]
   }
 ]

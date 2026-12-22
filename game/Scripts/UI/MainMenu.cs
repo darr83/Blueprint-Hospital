@@ -37,11 +37,39 @@ public partial class MainMenu : Control
         var tutorial = UiStyle.SecondaryButton("Tutorial", () => GameManager.Instance.StartTutorial());
         tutorial.TooltipText = "New to the game? Build a small A&E step by step, from an empty building to your first patient.";
         TutorialButton = tutorial;
+        if (manager.DataLoadError is null && SaveManager.ListSlots() is { Count: > 0 } saves)
+        {
+            var info = saves[0];
+            var newest = info.SlotName;
+            ContinueButton = UiStyle.Button("Continue", () =>
+            {
+                try
+                {
+                    GameManager.Instance.LoadGame(newest);
+                }
+                catch (Exception ex)
+                {
+                    GameManager.Instance.ShowToast("Could not load the last save: " + ex.Message);
+                }
+            });
+            ContinueButton.TooltipText = $"{info.HospitalName}, {info.GameTime:ddd d MMM HH:mm} (saved {info.SavedAtUtc.ToLocalTime():d MMM HH:mm})";
+            column.AddChild(ContinueButton);
+            newGame.ThemeTypeVariation = UiStyle.Secondary;
+        }
+
         column.AddChild(newGame);
         column.AddChild(tutorial);
         column.AddChild(loadGame);
         column.AddChild(BuildViewChoice());
         column.AddChild(UiStyle.SecondaryButton("Settings", () => AddChild(new SettingsPanel())));
+        var extras = new HBoxContainer();
+        extras.AddThemeConstantOverride("separation", 8);
+        var controls = UiStyle.SecondaryButton("Controls", () => AddChild(new ControlsPanel()));
+        var credits = UiStyle.SecondaryButton("Credits", () => AddChild(new CreditsPanel()));
+        controls.SizeFlagsHorizontal = credits.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        extras.AddChild(controls);
+        extras.AddChild(credits);
+        column.AddChild(extras);
         column.AddChild(UiStyle.SecondaryButton("Quit", () => GetTree().Quit()));
 
         if (manager.DataLoadError is { } error)
@@ -66,11 +94,14 @@ public partial class MainMenu : Control
         {
             SmokeTest.Begin(this);
         }
-        else if (!BlueprintHospital.Core.PerfProbe.Begin() && !BlueprintHospital.Core.ModelShots.Begin() && !BlueprintHospital.Core.PeopleShots3D.Begin() && !BlueprintHospital.Core.AnimShots.Begin() && !BlueprintHospital.Core.SeatShots.Begin() && !BlueprintHospital.Core.DoctorShots.Begin() && !BlueprintHospital.Core.DoorShots.Begin() && !BlueprintHospital.Core.LayoutShots.Begin() && !BlueprintHospital.Core.WeatherShots.Begin() && !BlueprintHospital.Core.FestiveShots.Begin() && !BlueprintHospital.Core.IncidentShots.Begin() && !BlueprintHospital.Core.HelipadShots.Begin() && !BlueprintHospital.Core.OutbreakShots.Begin() && !BlueprintHospital.Core.SurgeryShots.Begin() && !BlueprintHospital.Core.PaediatricsShots.Begin() && !BlueprintHospital.Core.MentalHealthShots.Begin() && !BlueprintHospital.Core.MentalHealthWardShots.Begin() && !BlueprintHospital.Core.MentalHealthActShots.Begin() && !BlueprintHospital.Core.VisitorShots.Begin() && !BlueprintHospital.Core.CareerShots.Begin(this) && !BlueprintHospital.Core.SiteShots.Begin() && !BlueprintHospital.Core.CursorShots.Begin() && !BlueprintHospital.Core.ResultShots.Begin() && !BlueprintHospital.Core.DetailShots.Begin() && !BlueprintHospital.Core.TutorialShots.Begin(this))
+        else if (!BlueprintHospital.Core.PerfProbe.Begin() && !BlueprintHospital.Core.ModelShots.Begin() && !BlueprintHospital.Core.PeopleShots3D.Begin() && !BlueprintHospital.Core.AnimShots.Begin() && !BlueprintHospital.Core.SeatShots.Begin() && !BlueprintHospital.Core.DoctorShots.Begin() && !BlueprintHospital.Core.DoorShots.Begin() && !BlueprintHospital.Core.LayoutShots.Begin() && !BlueprintHospital.Core.WeatherShots.Begin() && !BlueprintHospital.Core.FestiveShots.Begin() && !BlueprintHospital.Core.IncidentShots.Begin() && !BlueprintHospital.Core.HelipadShots.Begin() && !BlueprintHospital.Core.OutbreakShots.Begin() && !BlueprintHospital.Core.SurgeryShots.Begin() && !BlueprintHospital.Core.PaediatricsShots.Begin() && !BlueprintHospital.Core.MentalHealthShots.Begin() && !BlueprintHospital.Core.MentalHealthWardShots.Begin() && !BlueprintHospital.Core.MentalHealthActShots.Begin() && !BlueprintHospital.Core.VisitorShots.Begin() && !BlueprintHospital.Core.CareerShots.Begin(this) && !BlueprintHospital.Core.SiteShots.Begin() && !BlueprintHospital.Core.CursorShots.Begin() && !BlueprintHospital.Core.ResultShots.Begin() && !BlueprintHospital.Core.DetailShots.Begin() && !BlueprintHospital.Core.TutorialShots.Begin(this) && !BlueprintHospital.Core.ReleaseShots.Begin(this))
         {
             ArtShots.Begin(this);
         }
     }
+
+    /// <summary>Loads the newest save; only shown when there is one.</summary>
+    public Button? ContinueButton { get; private set; }
 
     /// <summary>The Tutorial button (for the smoke test).</summary>
     public Button TutorialButton { get; private set; } = null!;

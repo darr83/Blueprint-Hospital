@@ -59,8 +59,17 @@ public partial class NewsTicker : PanelContainer
         Visible = false;
     }
 
-    /// <summary>Fetches the news now instead of at the next check.</summary>
-    public void Refresh() => _check = 0;
+    private bool _toTop;
+
+    /// <summary>
+    /// Fetches the news now instead of at the next check; if it changed (the player just did something
+    /// newsworthy, like asking for a divert), the most important headline is shown straight away.
+    /// </summary>
+    public void Refresh()
+    {
+        _check = 0;
+        _toTop = true;
+    }
 
     public override void _GuiInput(InputEvent @event)
     {
@@ -85,11 +94,13 @@ public partial class NewsTicker : PanelContainer
         {
             _check = 2;
             var news = _sim.News();
+            var toTop = _toTop;
+            _toTop = false;
             if (!news.SequenceEqual(_news))
             {
                 var current = _text.Text;
                 _news = news;
-                var keep = _news.ToList().IndexOf(current);
+                var keep = toTop ? -1 : _news.ToList().IndexOf(current);
                 _index = keep >= 0 ? keep : 0;
                 if (keep < 0)
                 {

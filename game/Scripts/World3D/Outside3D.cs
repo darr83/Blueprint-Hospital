@@ -147,6 +147,29 @@ public partial class Outside3D : Node3D
         }
     }
 
+    /// <summary>Whether a tile of the site is inside the building.</summary>
+    public static bool IsBuildingFloor(SiteMap site, int x, int y) => Is(site, x, y, TileKind.BuildingFloor);
+
+    /// <summary>
+    /// Where along a tile of outside wall its window runs (0 to 1), or null for a tile of plain wall: the
+    /// same slots the cladding puts windows in, so the inside matches the outside.
+    /// </summary>
+    public static (double From, double To)? WindowSpan(int index)
+    {
+        if (Style == ExteriorStyle.Brick)
+        {
+            return (((index % 5) + 5) % 5) is 1 or 2 ? (0.07, 0.93) : null;
+        }
+
+        return (((index % 6) + 6) % 6) switch
+        {
+            1 => (0.12, 1.0),
+            2 => (0.0, 1.0),
+            3 => (0.0, 0.88),
+            _ => null,
+        };
+    }
+
     private static bool Is(SiteMap site, int x, int y, TileKind kind) =>
         x >= 0 && y >= 0 && x < site.Width && y < site.Length && site[new GridCoord(x, y)] == kind;
 

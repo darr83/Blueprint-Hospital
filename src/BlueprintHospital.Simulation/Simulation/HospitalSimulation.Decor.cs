@@ -9,7 +9,7 @@ namespace BlueprintHospital.Simulation.Simulation;
 /// </summary>
 public sealed record DecorChanged : IGameEvent;
 
-/// <summary>Floor and wall finishes: what each room is decorated with, what redecorating costs, and the look new rooms start with.</summary>
+/// <summary>Floor, wall, door and window finishes: what each room is decorated with, what redecorating costs, and the look new rooms start with.</summary>
 public sealed partial class HospitalSimulation
 {
     /// <summary>Each room's finish, by room id. Rooms not listed have the standard finish.</summary>
@@ -78,6 +78,16 @@ public sealed partial class HospitalSimulation
             cost += area * DecorCatalogue.PricePerSquareMetre(decor.Walls);
         }
 
+        if (space.HasWalls && now.Door != decor.Door)
+        {
+            cost += Math.Max(1, space.Doors.Count) * DecorCatalogue.PricePerDoor(decor.Door);
+        }
+
+        if (space.HasWalls && now.Windows != decor.Windows)
+        {
+            cost += area * DecorCatalogue.PricePerSquareMetre(decor.Windows);
+        }
+
         return (int)Math.Round(cost);
     }
 
@@ -99,7 +109,7 @@ public sealed partial class HospitalSimulation
 
         if (!space.HasWalls)
         {
-            decor = decor with { Walls = WallFinish.Standard, WallColour = null };
+            decor = decor with { Walls = WallFinish.Standard, WallColour = null, Door = DoorStyle.Standard, Windows = WindowStyle.Standard };
         }
 
         var cost = DecorateCost(space, decor);
@@ -138,7 +148,7 @@ public sealed partial class HospitalSimulation
         var decor = DecorCatalogue.CanDecorate(room) ? NewRoomDecor(room.TemplateId) : RoomDecor.Standard;
         if (!room.HasWalls)
         {
-            decor = decor with { Walls = WallFinish.Standard, WallColour = null };
+            decor = decor with { Walls = WallFinish.Standard, WallColour = null, Door = DoorStyle.Standard, Windows = WindowStyle.Standard };
         }
 
         if (decor.IsStandard)

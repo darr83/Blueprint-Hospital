@@ -276,6 +276,7 @@ public partial class HospitalScene : Node2D
         _hud.GridToggled += ToggleGrid;
         _hud.RoutesToggled += ToggleRoutes;
         _hud.MenuRequested += OpenPauseMenu;
+        manager.CameraSource = CaptureCamera;
         _cursor.HoveredTileChanged += (x, y, onSite) => _hud.ShowHoveredTile(x, y, onSite, _session.Site);
         _hud.Record.CloseRequested += ClearSelection;
         _hud.Record.FocusRequested += p => FocusOn(p);
@@ -441,7 +442,14 @@ public partial class HospitalScene : Node2D
 
     public BuildTool BuildTool => _build;
 
-    public override void _ExitTree() => _layoutSubscription?.Dispose();
+    public override void _ExitTree()
+    {
+        _layoutSubscription?.Dispose();
+        if (GameManager.Instance.CameraSource == (System.Func<CameraState>)CaptureCamera)
+        {
+            GameManager.Instance.CameraSource = null;
+        }
+    }
 
     public override void _Process(double delta)
     {
@@ -684,6 +692,15 @@ public partial class HospitalScene : Node2D
                 break;
             case Key.Pagedown:
                 ShowFloor(ViewFloor - 1);
+                break;
+            case Key.F1:
+                OpenOverlay(new ControlsPanel());
+                break;
+            case Key.F5:
+                GameManager.Instance.QuickSave();
+                break;
+            case Key.F9:
+                GameManager.Instance.QuickLoad();
                 break;
             default:
                 return;
@@ -1219,6 +1236,25 @@ public partial class HospitalScene : Node2D
         layer.AddChild(menu);
         menu.Closed += () => layer.QueueFree();
         AddChild(layer);
+    }
+
+    /// <summary>Shows a panel (such as Controls) above the game, paused while it is open.</summary>
+    private void OpenOverlay(ModalPanel panel)
+    {
+        if (GetTree().Paused)
+        {
+            return;
+        }
+
+        var layer = new CanvasLayer { Layer = 20, ProcessMode = ProcessModeEnum.Always };
+        layer.AddChild(panel);
+        panel.Closed += () =>
+        {
+            GetTree().Paused = false;
+            layer.QueueFree();
+        };
+        AddChild(layer);
+        GetTree().Paused = true;
     }
 
     private Rect2 SiteBounds()

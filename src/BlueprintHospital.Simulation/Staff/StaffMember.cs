@@ -70,6 +70,12 @@ public enum StaffRole
 
     /// <summary>Mental health support worker (Band 3): on the mental health wards, keeps patients company and does close observations one-to-one.</summary>
     SupportWorker,
+
+    /// <summary>Occupational therapist: runs the activity room for the mental health wards (art, cooking and life-skills groups by day).</summary>
+    OccupationalTherapist,
+
+    /// <summary>Clinical psychologist: on a mental health ward, gives each patient a one-to-one talking therapy session most days.</summary>
+    Psychologist,
 }
 
 public enum StaffActivity

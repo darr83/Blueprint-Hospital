@@ -260,6 +260,89 @@ public static class PublicProps3D
                 return true;
             }
 
+            case "PartitionWall":
+            {
+                // A 2 m freestanding stud wall, painted in the chosen colour, with a slate cap and skirting
+                // like the building's own walls, standing on two low feet.
+                const double w = 3.92;
+                Slab(b, 0, 0, w, 0.24, 0, 0.1, new Color("#3E4A54"));
+                Slab(b, 0, 0, w - 0.04, 0.2, 0.1, 2.0, tint);
+                Slab(b, 0, 0, w + 0.02, 0.26, 2.0, 2.05, new Color("#4E5D6A"));
+                foreach (var x in new[] { -1.7, 1.7 })
+                {
+                    Slab(b, x, 0, 0.16, 0.7, 0, 0.05, new Color("#55626D"));
+                }
+
+                return true;
+            }
+
+            case "GlassScreen":
+            {
+                // A steel-framed glass screen, 1.9 m high, in three panes on a low solid base.
+                const double w = 3.92;
+                Slab(b, 0, 0, w, 0.18, 0, 0.35, new Color("#DDE2E6"));
+                Slab(b, 0, 0, w, 0.2, 0.35, 0.39, new Color("#55626D"));
+                Slab(b, 0, 0, w, 0.2, 1.86, 1.9, new Color("#55626D"));
+                foreach (var x in new[] { -w / 2, -w / 6, w / 6, w / 2 })
+                {
+                    Slab(b, Math.Clamp(x, (-w / 2) + 0.03, (w / 2) - 0.03), 0, 0.06, 0.2, 0.35, 1.9, new Color("#55626D"));
+                }
+
+                Slab(b, 0, 0, w, 0.3, 0, 0.04, new Color("#55626D"));
+                glass.Box(new Vector3(0, M(1.12), 0), new Vector3((float)w - 0.08f, M(1.46), 0.05f), new Color("#BFE3F2", 0.4f));
+                return true;
+            }
+
+            case "GreenWall":
+            {
+                // A living wall: a dark frame filled with ferns and trailing plants, over a planter base.
+                const double w = 3.92;
+                Slab(b, 0, 0, w, 0.5, 0, 0.42, new Color("#ECEFF1"));
+                Slab(b, 0, 0, w + 0.04, 0.54, 0.42, 0.45, new Color("#CFD8DC"));
+                Slab(b, 0, -0.06, w, 0.16, 0.42, 2.1, new Color("#37474F"));
+                for (var row = 0; row < 6; row++)
+                {
+                    for (var i = 0; i < 9; i++)
+                    {
+                        var x = -1.75 + (i * 0.44) + (row % 2 * 0.2);
+                        if (x > 1.8)
+                        {
+                            continue;
+                        }
+
+                        var tone = ((i * 7) + (row * 3)) % 5;
+                        var colour = tone switch { 0 => Leaf, 1 => Leaf.Lightened(0.15f), 2 => new Color("#5E9E3A"), 3 => new Color("#2F7A45"), _ => new Color("#7FB24A") };
+                        var size = 0.34f + ((((i * 13) + (row * 5)) % 4) * 0.05f);
+                        b.Ball(new Vector3((float)x, M(0.6 + (row * 0.26)), 0.06f), new Vector3(size, M(0.18 + (size * 0.2)), 0.24f), colour, small: true);
+                        if (((i * 11) + (row * 7)) % 9 == 0)
+                        {
+                            // A few flowers among the leaves.
+                            b.Ball(new Vector3((float)x + 0.08f, M(0.66 + (row * 0.26)), 0.16f), new Vector3(0.1f, M(0.1), 0.1f), row % 2 == 0 ? new Color("#F2C230") : new Color("#E8536B"), small: true);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            case "PrivacyScreen":
+            {
+                // A three-panel folding screen on castors: steel frame, fabric panels in the chosen colour.
+                for (var i = 0; i < 3; i++)
+                {
+                    var x = -1.0 + i;
+                    var turn = new Basis(Vector3.Up, (i - 1) * 0.35f);
+                    b.Box(new Vector3((float)x, M(0.95), (i == 1 ? 0.06f : -0.06f)), new Vector3(0.9f, M(1.5), 0.04f), turn, tint);
+                    foreach (var ex in new[] { -0.47, 0.47 })
+                    {
+                        b.Box(new Vector3((float)(x + ex), M(0.9), (i == 1 ? 0.06f : -0.06f)), new Vector3(0.04f, M(1.8), 0.05f), turn, Steel);
+                        b.Ball(new Vector3((float)(x + ex), M(0.04), (i == 1 ? 0.06f : -0.06f)), new Vector3(0.1f, M(0.08), 0.1f), Dark, small: true);
+                    }
+                }
+
+                return true;
+            }
+
             case "Vending":
                 return false;
 

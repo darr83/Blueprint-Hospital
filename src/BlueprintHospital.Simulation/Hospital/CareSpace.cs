@@ -129,6 +129,18 @@ public enum CareSpaceKind
     /// so they can hand over and leave, and the person waits there (not in A&amp;E) for their Mental Health Act assessment.
     /// </summary>
     Section136Suite,
+
+    /// <summary>
+    /// Activity room for the mental health wards, run by an occupational therapist: art, cooking and life-skills
+    /// groups by day. Patients who join a group settle faster than in the lounge.
+    /// </summary>
+    MentalHealthActivityRoom,
+
+    /// <summary>
+    /// Quiet room on the mental health wards: soft chairs, low light, nothing else. Patients who are unsettled
+    /// come here for some calm, and settle faster. Needs no staff.
+    /// </summary>
+    MentalHealthQuietRoom,
 }
 
 /// <summary>A doorway in a room wall. <see cref="Offset"/> counts tiles along the wall from the room's corner.</summary>

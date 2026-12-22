@@ -287,12 +287,15 @@ public static class ExampleHospital
 
     private static readonly Room[] ThirdFloor =
     {
-        // North row: the mental health ward, its roof garden and lounge, and the Section 136 suite.
+        // North row: the mental health ward, its roof garden and lounge, the Section 136 suite, the activity room and the quiet room.
         new("mental_health_ward", 6, NorthRowY, 34, NorthRowDepth, WallSide.South, "Willow ward"),
         new("mental_health_garden", 40, NorthRowY, 20, NorthRowDepth, WallSide.South, "Roof garden"),
         new("mental_health_lounge", 60, NorthRowY, 12, NorthRowDepth, WallSide.South, "Willow lounge"),
         // The place of safety the police bring people to under Section 136.
         new("section_136_suite", 72, NorthRowY + 4, 12, 12, WallSide.South, "Section 136 suite"),
+        // The occupational therapist's activity room and a quiet room for anyone unsettled.
+        new("mental_health_activity_room", 84, NorthRowY + 4, 10, 12, WallSide.South, "Willow activity room"),
+        new("mental_health_quiet_room", 94, NorthRowY + 8, 6, 8, WallSide.South, "Quiet room"),
     };
 
     // ------------------------------------------------------------------ helpers

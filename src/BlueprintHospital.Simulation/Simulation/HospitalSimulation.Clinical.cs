@@ -120,6 +120,9 @@ public sealed partial class HospitalSimulation
             case TaskKind.MentalHealthReview:
                 CompleteMentalHealthReview(member, patient);
                 break;
+            case TaskKind.TalkingTherapy:
+                CompleteTalkingTherapy(member, patient);
+                break;
             case TaskKind.LiaisonReview:
                 CompleteLiaisonReview(member, patient);
                 break;

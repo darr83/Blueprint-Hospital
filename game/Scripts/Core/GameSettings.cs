@@ -70,6 +70,15 @@ public sealed class GameSettings
     /// <summary>Christmas trees, Halloween pumpkins and Easter bunting go up by themselves at the right time of year (games with seasons).</summary>
     public bool SeasonalDecorations { get; set; } = true;
 
+    /// <summary>Real minutes of play between autosaves (three rolling autosave slots); 0 turns autosave off.</summary>
+    public int AutosaveMinutes { get; set; } = 10;
+
+    /// <summary>The autosave intervals on offer, in minutes (0 = off).</summary>
+    public static readonly int[] AutosaveChoices = { 0, 5, 10, 15, 30 };
+
+    /// <summary>Pause the game while its window is in the background (alt-tabbed away or minimised).</summary>
+    public bool PauseInBackground { get; set; } = true;
+
     /// <summary>Scale applied to the whole interface, for readability on large or small screens.</summary>
     public float UiScale { get; set; } = 1.0f;
 
@@ -116,6 +125,9 @@ public sealed class GameSettings
         settings.ShowGridByDefault = (bool)config.GetValue("gameplay", "show_grid", settings.ShowGridByDefault);
         settings.AutoStaffNewRooms = (bool)config.GetValue("gameplay", "auto_staff_new_rooms", settings.AutoStaffNewRooms);
         settings.SeasonalDecorations = (bool)config.GetValue("gameplay", "seasonal_decorations", settings.SeasonalDecorations);
+        var autosave = (int)config.GetValue("gameplay", "autosave_minutes", settings.AutosaveMinutes);
+        settings.AutosaveMinutes = System.Array.IndexOf(AutosaveChoices, autosave) >= 0 ? autosave : settings.AutosaveMinutes;
+        settings.PauseInBackground = (bool)config.GetValue("gameplay", "pause_in_background", settings.PauseInBackground);
         return settings;
     }
 
@@ -135,6 +147,8 @@ public sealed class GameSettings
         config.SetValue("gameplay", "show_grid", ShowGridByDefault);
         config.SetValue("gameplay", "auto_staff_new_rooms", AutoStaffNewRooms);
         config.SetValue("gameplay", "seasonal_decorations", SeasonalDecorations);
+        config.SetValue("gameplay", "autosave_minutes", AutosaveMinutes);
+        config.SetValue("gameplay", "pause_in_background", PauseInBackground);
         return config.Save(FilePath);
     }
 

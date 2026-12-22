@@ -258,6 +258,20 @@ public static class Looks
                 Kind = TopKind.Shirt, Lanyard = true, Alarm = true, ShoeColour = new Color("#2A2A2E"),
             },
 
+            // Occupational therapists: a white tunic with bottle-green piping and trousers, with the mental health alarm and keys.
+            StaffRole.OccupationalTherapist when Is("Band 7") => Tunic("#FFFFFF", "#1F6B45", "#1F6B45") with { Alarm = true, Keys = true, Epaulettes = new Color("#1F6B45") },
+            StaffRole.OccupationalTherapist => Tunic("#FFFFFF", "#1F6B45", "#1F6B45") with { Alarm = true, Keys = true },
+
+            // Psychologists: smart casual in a mustard jumper (the consultant in a cardigan over a shirt), lanyard and alarm.
+            StaffRole.Psychologist when Is("Consultant") => new PersonLook(new Color("#B8860B"), new Color("#2E3440"), who.Skin, hair)
+            {
+                Kind = TopKind.Cardigan, Trim = new Color("#F2F4F7"), Lanyard = true, Alarm = true, ShoeColour = new Color("#3A2A1E"),
+            },
+            StaffRole.Psychologist => new PersonLook(new Color(Is("Assistant") ? "#E3B23C" : "#D4A017"), new Color("#2E3440"), who.Skin, hair)
+            {
+                Kind = TopKind.Jumper, Trim = new Color("#F2F4F7"), Lanyard = true, Alarm = true, ShoeColour = new Color("#3A2A1E"),
+            },
+
             // Theatre and procedure staff: scrubs, a cap and a mask.
             StaffRole.Surgeon => Scrubs("#4E9C6F") with { Cap = new Color("#3E7F5A"), Mask = true, Lanyard = false, ShoeColour = new Color("#E8ECEF") },
             StaffRole.Anaesthetist => Scrubs("#3F5FA8") with { Cap = cap, Mask = true, Stethoscope = true, ShoeColour = new Color("#2F6FD0") },

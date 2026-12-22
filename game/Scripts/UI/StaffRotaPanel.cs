@@ -426,7 +426,7 @@ public partial class StaffRotaPanel : PanelContainer
             var used = ward.Beds.Count(b => b.OccupantId.HasValue);
             if (_sim.IsMentalHealthWard(ward))
             {
-                places.Add(new(ward.Id, ward.Name, $"{ward.Beds.Count} bedrooms · {used} in use", new[] { StaffRole.MentalHealthNurse, StaffRole.SupportWorker, StaffRole.Psychiatrist }));
+                places.Add(new(ward.Id, ward.Name, $"{ward.Beds.Count} bedrooms · {used} in use", new[] { StaffRole.MentalHealthNurse, StaffRole.SupportWorker, StaffRole.Psychiatrist, StaffRole.Psychologist }));
                 continue;
             }
 
@@ -449,6 +449,11 @@ public partial class StaffRotaPanel : PanelContainer
         foreach (var office in _sim.PalsOffices)
         {
             places.Add(new(office.Id, office.Name, "Patient advice and liaison · days only", new[] { StaffRole.PalsOfficer }));
+        }
+
+        foreach (var activity in _sim.ActivityRooms)
+        {
+            places.Add(new(activity.Id, activity.Name, "Occupational therapy groups · days only", new[] { StaffRole.OccupationalTherapist }));
         }
 
         foreach (var room in _sim.Spaces.Where(s => s.IsServiceRoom).OrderBy(s => s.Kind).ThenBy(s => s.Id, StringComparer.Ordinal))

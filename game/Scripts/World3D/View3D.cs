@@ -290,8 +290,9 @@ public partial class View3D : Node3D
                 _floors.Repaint();
             }
 
-            if (structureChanged)
+            if (structureChanged || decorChanged)
             {
+                // Doors and windows follow the Decorate panel too.
                 _walls.Rebuild();
             }
 
@@ -307,9 +308,10 @@ public partial class View3D : Node3D
         }
         else if (_decorVersion != _world.DecorVersion)
         {
-            // A floor or wall finish picked in Decorate: only the floor paint and the wall finishes change.
+            // A finish picked in Decorate: only the floor paint, the wall finishes, doors and windows change.
             _decorVersion = _world.DecorVersion;
             _floors.Repaint();
+            _walls.Rebuild();
             _decor.Rebuild(_walls.Cutaway);
         }
 
