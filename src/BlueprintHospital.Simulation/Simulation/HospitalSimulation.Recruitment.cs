@@ -203,13 +203,13 @@ public sealed partial class HospitalSimulation
         var needs = new List<StaffingNeed>
         {
             new("A&E", null, StaffRole.Receptionist, 1, Have(StaffRole.Receptionist, null)),
-            new("A&E", null, StaffRole.Nurse, Math.Max(2, triage + (int)Math.Ceiling(treatment / 4.0)), Have(StaffRole.Nurse, null)),
+            new("A&E", null, StaffRole.Nurse, Math.Max(2, triage + (int)Math.Ceiling(treatment / 3.0)), Have(StaffRole.Nurse, null)),
             new("A&E", null, StaffRole.Doctor, Math.Max(2, (int)Math.Ceiling(treatment / 5.0)), Have(StaffRole.Doctor, null)),
             new("A&E", null, StaffRole.HealthcareAssistant, Math.Max(1, (int)Math.Ceiling(treatment / 6.0)), Have(StaffRole.HealthcareAssistant, null)),
         };
 
         var movesTo = _spaces.Values.Count(s => s.IsWard || (s.IsServiceRoom && s.Kind != CareSpaceKind.Pharmacy));
-        needs.Add(new("Whole hospital", null, StaffRole.Porter, 1 + (int)Math.Ceiling(movesTo / 2.0), Have(StaffRole.Porter, null)));
+        needs.Add(new("Whole hospital", null, StaffRole.Porter, 1 + (int)Math.Ceiling(movesTo / 4.0), Have(StaffRole.Porter, null)));
         if (CleaningRooms.Any())
         {
             // One cleaner for every 15 rooms and corridors, by day and by night.

@@ -124,6 +124,13 @@ public sealed partial class HospitalSimulation
                     band -= 50;
                 }
 
+                if (task.Kind == TaskKind.Observations && patient.Triage != TriageCategory.Red && news < 5 && IsWaitingForCare(patient))
+                {
+                    // Repeat obs on someone stable who is still waiting come after the care of patients already in a
+                    // cubicle, so a full waiting room can't take every nurse off treatment and stall A&E altogether.
+                    band = Math.Min(band, GreenRoutine) - 30;
+                }
+
                 if (task.Kind == TaskKind.Surgery && patient.Condition.IsPlanned && patient.Triage != TriageCategory.Red)
                 {
                     // Planned lists wait behind every emergency, however long they have waited.
@@ -152,6 +159,9 @@ public sealed partial class HospitalSimulation
 
         return priority;
     }
+
+    private static bool IsWaitingForCare(Patient patient) =>
+        patient.Stage is PatientStage.WaitingForSpace or PatientStage.InAmbulanceQueue;
 
     private void UpdateTaskPriorities()
     {
@@ -297,7 +307,7 @@ public sealed partial class HospitalSimulation
         var candidates = _tasks.Values
             .Where(t => t.AssignedStaffId is null && CanStart(t) && (bedside is not null
                 ? IsBedsideWork(t, member, bedside)
-                : (t.Role == member.Role || NurseCanCover(t, member) || NurseCanSit(t, member) || AnaesthetistCanCover(t, member) || MidwifeCanCover(t, member) || ChildrensNurseCanCover(t, member) || PaediatricianCanCover(t, member) || PsychiatristCanCover(t, member) || MentalHealthNurseCanCover(t, member) || SupportWorkerCanCover(t, member) || MentalHealthActDoctorCanCover(t, member)) && IsForMember(t, member)))
+                : (t.Role == member.Role || NurseCanCover(t, member) || AssistantCanCover(t, member) || NurseCanSit(t, member) || AnaesthetistCanCover(t, member) || MidwifeCanCover(t, member) || ChildrensNurseCanCover(t, member) || PaediatricianCanCover(t, member) || PsychiatristCanCover(t, member) || MentalHealthNurseCanCover(t, member) || SupportWorkerCanCover(t, member) || MentalHealthActDoctorCanCover(t, member)) && IsForMember(t, member)))
             .OrderByDescending(t => t.Priority)
             .ThenBy(t => t.Id);
 
@@ -412,6 +422,15 @@ public sealed partial class HospitalSimulation
     /// <summary>Midwives do the nursing work for mothers on their ward (observations, discharge).</summary>
     private bool MidwifeCanCover(ClinicalTask task, StaffMember member) =>
         member.Role == StaffRole.Midwife && task.Role == StaffRole.Nurse && task.Kind is not (TaskKind.MovePatient or TaskKind.CarryBaby or TaskKind.StayWithPatient);
+
+    /// <summary>
+    /// Healthcare assistants take routine observations and do bedside tests (ECGs, blood sugars, urine dips)
+    /// and take blood samples for nurses, as they do in NHS A&amp;Es and wards. Red patients' observations stay with a registered nurse.
+    /// </summary>
+    private bool AssistantCanCover(ClinicalTask task, StaffMember member) =>
+        member.Role == StaffRole.HealthcareAssistant && task.Role == StaffRole.Nurse
+        && task.Kind is TaskKind.Observations or TaskKind.BedsideTest or TaskKind.TakeBloods
+        && FindPatient(task.PatientId) is { } patient && patient.Triage != TriageCategory.Red;
 
     /// <summary>A nurse pushes a patient themselves when the move has waited too long for a porter.</summary>
     private bool NurseCanCover(ClinicalTask task, StaffMember member) =>
