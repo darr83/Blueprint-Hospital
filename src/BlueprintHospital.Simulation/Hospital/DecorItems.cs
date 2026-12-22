@@ -76,6 +76,11 @@ public static class DecorItems
         new("planter", "Planter trough", "Planter", 3, 1, 250, Comfort: true),
         new("kiosk", "Information kiosk", "Kiosk", 1, 1, 1_200),
         new("floor_lamp", "Floor lamp", "FloorLamp", 1, 1, 110),
+        // Freestanding walls and screens, to break up a big corridor or open area.
+        new("partition_wall", "Partition wall", "PartitionWall", 4, 1, 450, Tintable: true, DefaultTint: "#DDE2E6"),
+        new("glass_screen", "Glass screen", "GlassScreen", 4, 1, 700),
+        new("green_wall", "Living green wall", "GreenWall", 4, 1, 950, Comfort: true),
+        new("privacy_screen", "Privacy screen", "PrivacyScreen", 3, 1, 180, Tintable: true, DefaultTint: "#7FB3C8"),
 
         new("sofa", "Sofa", "Sofa", 4, 2, 900, OpenAreaOnly: true, Tintable: true,
             Seats: new DecorSeatSpec[] { new(-1.15, 0.1), new(0, 0.1), new(1.15, 0.1) }),

@@ -135,6 +135,46 @@ public static class PublicPropsKit
                 }
 
                 break;
+            case "PartitionWall":
+                p.Shadow(c => p.Rect(-1.96, -0.13, 3.92, 0.26, c), 0.1, 0.16);
+                p.Rect(-1.96, -0.12, 3.92, 0.24, C("#2C3640"));
+                p.Rect(-1.92, -0.09, 3.84, 0.18, C("#4E5D6A"));
+                p.Rect(-1.92, 0.05, 3.84, 0.06, tint);
+                break;
+            case "GlassScreen":
+                p.Shadow(c => p.Rect(-1.96, -0.1, 3.92, 0.2, c), 0.06, 0.1);
+                p.Rect(-1.96, -0.08, 3.92, 0.16, C("#A9D8EF"));
+                p.Rect(-1.96, -0.1, 3.92, 0.03, C("#55626D"));
+                p.Rect(-1.96, 0.07, 3.92, 0.03, C("#55626D"));
+                foreach (var mx in new[] { -1.96, -0.68, 0.62, 1.9 })
+                {
+                    p.Rect(mx, -0.1, 0.06, 0.2, C("#55626D"));
+                }
+
+                break;
+            case "GreenWall":
+                p.Shadow(c => p.Rect(-1.98, -0.27, 3.96, 0.54, c), 0.12, 0.18);
+                p.Solid(-1.98, -0.27, 3.96, 0.54, 0.04, C("#ECEFF1"));
+                p.Rect(-1.96, -0.2, 3.92, 0.14, C("#37474F"));
+                for (var i = 0; i < 10; i++)
+                {
+                    p.Dot(-1.75 + (i * 0.39), i % 2 == 0 ? 0.0 : 0.1, 0.22, i % 3 == 0 ? C("#2F7A45") : i % 3 == 1 ? C("#3F8F4A") : C("#5E9E3A"));
+                }
+
+                break;
+            case "PrivacyScreen":
+                p.Shadow(c => p.Rect(-1.5, -0.12, 3.0, 0.24, c), 0.08, 0.12);
+                for (var i = 0; i < 3; i++)
+                {
+                    var cx = -1.0 + i;
+                    p.Push(cx, i == 1 ? 0.06 : -0.06, (i - 1) * 0.35);
+                    p.Rect(-0.47, -0.04, 0.94, 0.08, Pen.Dark(tint, 0.1f));
+                    p.Circle(-0.47, 0, 0.05, Steel);
+                    p.Circle(0.47, 0, 0.05, Steel);
+                    p.Pop();
+                }
+
+                break;
             case "Planter":
                 p.Shadow(c => p.Round(-1.48, -0.48, 2.96, 0.96, 0.05, c));
                 p.Solid(-1.48, -0.48, 2.96, 0.96, 0.05, C("#ECEFF1"));

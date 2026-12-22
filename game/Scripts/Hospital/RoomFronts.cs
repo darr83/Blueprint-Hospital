@@ -11,15 +11,18 @@ namespace BlueprintHospital.Hospital;
 /// The fronts of rooms, along the wall their door is in, where it faces a corridor or open floor:
 /// a panel in the department's colour either side of the door, and glass windows along the rest.
 /// Rooms that need privacy or shielding (toilets, stores, X-ray, CT, theatres...) keep solid walls
-/// away from the door. Shared by the 2D and 3D views, so they show the same fronts.
+/// away from the door, and so do rooms whose windows are set to none in Decorate. Shared by the 2D and 3D views, so they show the same fronts.
 /// </summary>
 public static class RoomFronts
 {
     /// <summary>How many wall tiles either side of a door take the coloured panel.</summary>
     public const int PanelReach = 2;
 
-    /// <summary>A wall edge (as in <see cref="WorldLayer.WallEdges"/>) with its colour and the way out of the room (unit x, y).</summary>
-    public readonly record struct Panel(Color Colour, int OutX, int OutY);
+    /// <summary>
+    /// A wall edge (as in <see cref="WorldLayer.WallEdges"/>) with its colour, the way out of the room
+    /// (unit x, y) and how the room's windows are glazed (picked in Decorate).
+    /// </summary>
+    public readonly record struct Panel(Color Colour, int OutX, int OutY, WindowStyle Windows = WindowStyle.Standard);
 
     public sealed class Fronts
     {
@@ -53,8 +56,9 @@ public static class RoomFronts
             var (ox, oy) = door.Side switch { WallSide.North => (0, -1), WallSide.South => (0, 1), WallSide.West => (-1, 0), _ => (1, 0) };
             var horizontal = door.Side is WallSide.North or WallSide.South;
             var length = horizontal ? r.Width : r.Length;
-            var panel = new Panel(RoomSigns.Colour(space), ox, oy);
-            var solid = KeepsSolid(space);
+            var windows = DecorArt.LookOf(sim, space).Windows;
+            var panel = new Panel(RoomSigns.Colour(space), ox, oy, windows);
+            var solid = KeepsSolid(space) || windows == WindowStyle.Solid;
             for (var i = 0; i < length; i++)
             {
                 var edge = door.Side switch

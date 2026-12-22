@@ -11,6 +11,9 @@ public enum FloorFinish
     Terrazzo,
     CarpetTiles,
     Chequer,
+    Parquet,
+    Marble,
+    StuddedRubber,
 }
 
 /// <summary>How a room's walls are finished on the inside. Standard is the plain grey wall.</summary>
@@ -22,6 +25,35 @@ public enum WallFinish
     Stripe,
     Tiles,
     WoodPanel,
+    Brick,
+    Wallpaper,
+    Cladding,
+    Mural,
+}
+
+/// <summary>What a room's door leaves are made of. Standard is the oak-look door with a vision panel.</summary>
+public enum DoorStyle
+{
+    Standard,
+    Painted,
+    Glazed,
+    Fire,
+    Hygienic,
+    Walnut,
+}
+
+/// <summary>
+/// How a room's windows are glazed: the glass front along the corridor and the windows in an outside
+/// wall. Standard is clear glass over a low wall; Solid closes the corridor front with plain wall.
+/// </summary>
+public enum WindowStyle
+{
+    Standard,
+    Tall,
+    Frosted,
+    Blinds,
+    HighLevel,
+    Solid,
 }
 
 /// <summary>A named colour the player can pick for a floor or walls.</summary>
@@ -31,7 +63,13 @@ public sealed record DecorColour(string Name, string Hex);
 /// A room's floor and wall finish. A null colour means the finish's usual colour for that room
 /// (the room's own floor tint, oak for wood, the department colour for a stripe, and so on).
 /// </summary>
-public sealed record RoomDecor(FloorFinish Floor = FloorFinish.Standard, string? FloorColour = null, WallFinish Walls = WallFinish.Standard, string? WallColour = null)
+public sealed record RoomDecor(
+    FloorFinish Floor = FloorFinish.Standard,
+    string? FloorColour = null,
+    WallFinish Walls = WallFinish.Standard,
+    string? WallColour = null,
+    DoorStyle Door = DoorStyle.Standard,
+    WindowStyle Windows = WindowStyle.Standard)
 {
     public static readonly RoomDecor Standard = new();
 
@@ -44,6 +82,10 @@ public static class DecorCatalogue
     public static readonly IReadOnlyList<FloorFinish> Floors = Enum.GetValues<FloorFinish>();
 
     public static readonly IReadOnlyList<WallFinish> Walls = Enum.GetValues<WallFinish>();
+
+    public static readonly IReadOnlyList<DoorStyle> Doors = Enum.GetValues<DoorStyle>();
+
+    public static readonly IReadOnlyList<WindowStyle> Windows = Enum.GetValues<WindowStyle>();
 
     public static readonly IReadOnlyList<DecorColour> FloorColours = new DecorColour[]
     {
@@ -83,6 +125,9 @@ public static class DecorCatalogue
         FloorFinish.Terrazzo => "Terrazzo",
         FloorFinish.CarpetTiles => "Carpet tiles",
         FloorFinish.Chequer => "Chequer",
+        FloorFinish.Parquet => "Parquet",
+        FloorFinish.Marble => "Marble",
+        FloorFinish.StuddedRubber => "Studded rubber",
         _ => finish.ToString(),
     };
 
@@ -94,7 +139,81 @@ public static class DecorCatalogue
         WallFinish.Stripe => "Stripe",
         WallFinish.Tiles => "Wall tiles",
         WallFinish.WoodPanel => "Wood panelling",
+        WallFinish.Brick => "Painted brick",
+        WallFinish.Wallpaper => "Wallpaper",
+        WallFinish.Cladding => "Hygienic cladding",
+        WallFinish.Mural => "Nature mural",
         _ => finish.ToString(),
+    };
+
+    public static string Name(DoorStyle style) => style switch
+    {
+        DoorStyle.Standard => "Oak with vision panel",
+        DoorStyle.Painted => "Painted in the room's colour",
+        DoorStyle.Glazed => "Fully glazed",
+        DoorStyle.Fire => "Steel fire door",
+        DoorStyle.Hygienic => "Hygienic with porthole",
+        DoorStyle.Walnut => "Walnut",
+        _ => style.ToString(),
+    };
+
+    /// <summary>A short name for the Decorate panel's swatches.</summary>
+    public static string ShortName(DoorStyle style) => style switch
+    {
+        DoorStyle.Standard => "Oak",
+        DoorStyle.Painted => "Painted",
+        DoorStyle.Glazed => "Glazed",
+        DoorStyle.Fire => "Fire door",
+        DoorStyle.Hygienic => "Porthole",
+        DoorStyle.Walnut => "Walnut",
+        _ => style.ToString(),
+    };
+
+    public static string Name(WindowStyle style) => style switch
+    {
+        WindowStyle.Standard => "Clear glass",
+        WindowStyle.Tall => "Floor-to-ceiling glass",
+        WindowStyle.Frosted => "Frosted glass",
+        WindowStyle.Blinds => "Glass with blinds",
+        WindowStyle.HighLevel => "High-level strip",
+        WindowStyle.Solid => "No corridor windows",
+        _ => style.ToString(),
+    };
+
+    /// <summary>A short name for the Decorate panel's swatches.</summary>
+    public static string ShortName(WindowStyle style) => style switch
+    {
+        WindowStyle.Standard => "Clear",
+        WindowStyle.Tall => "Tall",
+        WindowStyle.Frosted => "Frosted",
+        WindowStyle.Blinds => "Blinds",
+        WindowStyle.HighLevel => "High strip",
+        WindowStyle.Solid => "None",
+        _ => style.ToString(),
+    };
+
+    /// <summary>Pounds for each doorway to hang new doors of this style.</summary>
+    public static int PricePerDoor(DoorStyle style) => style switch
+    {
+        DoorStyle.Standard => 450,
+        DoorStyle.Painted => 500,
+        DoorStyle.Glazed => 950,
+        DoorStyle.Fire => 800,
+        DoorStyle.Hygienic => 700,
+        DoorStyle.Walnut => 750,
+        _ => 500,
+    };
+
+    /// <summary>Pounds per m² of the room's floor area to reglaze its windows.</summary>
+    public static int PricePerSquareMetre(WindowStyle style) => style switch
+    {
+        WindowStyle.Standard => 5,
+        WindowStyle.Tall => 9,
+        WindowStyle.Frosted => 7,
+        WindowStyle.Blinds => 8,
+        WindowStyle.HighLevel => 5,
+        WindowStyle.Solid => 3,
+        _ => 6,
     };
 
     /// <summary>Pounds per m² of floor to lay it.</summary>
@@ -108,6 +227,9 @@ public static class DecorCatalogue
         FloorFinish.Terrazzo => 55,
         FloorFinish.CarpetTiles => 22,
         FloorFinish.Chequer => 28,
+        FloorFinish.Parquet => 48,
+        FloorFinish.Marble => 70,
+        FloorFinish.StuddedRubber => 26,
         _ => 20,
     };
 
@@ -120,6 +242,10 @@ public static class DecorCatalogue
         WallFinish.Stripe => 12,
         WallFinish.Tiles => 25,
         WallFinish.WoodPanel => 30,
+        WallFinish.Brick => 16,
+        WallFinish.Wallpaper => 14,
+        WallFinish.Cladding => 22,
+        WallFinish.Mural => 28,
         _ => 10,
     };
 
@@ -127,17 +253,22 @@ public static class DecorCatalogue
     public static RoomDecor StartingLook(CareSpaceKind kind) => kind switch
     {
         CareSpaceKind.Ward or CareSpaceKind.Majors or CareSpaceKind.Minors or CareSpaceKind.Resus or CareSpaceKind.Triage
-            or CareSpaceKind.EndoscopyRecovery or CareSpaceKind.DeliveryRoom or CareSpaceKind.TheatreRecovery => new(FloorFinish.SafetyVinyl, null, WallFinish.TwoTone),
-        CareSpaceKind.Theatre or CareSpaceKind.AnaestheticRoom or CareSpaceKind.Endoscopy or CareSpaceKind.XRay or CareSpaceKind.CT or CareSpaceKind.CathLab
-            or CareSpaceKind.PlasterRoom => new(FloorFinish.SafetyVinyl, null, WallFinish.Tiles),
-        CareSpaceKind.Toilets or CareSpaceKind.AccessibleToilet or CareSpaceKind.StaffToilet or CareSpaceKind.CleaningRoom => new(FloorFinish.CeramicTiles, null, WallFinish.Tiles),
-        CareSpaceKind.Waiting or CareSpaceKind.OutpatientReception => new(FloorFinish.Terrazzo, null, WallFinish.Paint),
+            or CareSpaceKind.EndoscopyRecovery or CareSpaceKind.TheatreRecovery => new(FloorFinish.SafetyVinyl, null, WallFinish.TwoTone),
+        CareSpaceKind.DeliveryRoom => new(FloorFinish.SafetyVinyl, null, WallFinish.TwoTone, null, DoorStyle.Hygienic, WindowStyle.Blinds),
+        CareSpaceKind.Theatre or CareSpaceKind.AnaestheticRoom or CareSpaceKind.CathLab
+            => new(FloorFinish.StuddedRubber, "#BFDCC8", WallFinish.Cladding, null, DoorStyle.Hygienic),
+        CareSpaceKind.Endoscopy or CareSpaceKind.XRay or CareSpaceKind.CT or CareSpaceKind.PlasterRoom
+            => new(FloorFinish.SafetyVinyl, null, WallFinish.Tiles, null, DoorStyle.Hygienic),
+        CareSpaceKind.Toilets or CareSpaceKind.AccessibleToilet or CareSpaceKind.StaffToilet => new(FloorFinish.CeramicTiles, null, WallFinish.Tiles, null, DoorStyle.Standard, WindowStyle.Frosted),
+        CareSpaceKind.CleaningRoom => new(FloorFinish.StuddedRubber, null, WallFinish.Tiles, null, DoorStyle.Fire, WindowStyle.Frosted),
+        CareSpaceKind.Waiting or CareSpaceKind.OutpatientReception => new(FloorFinish.Terrazzo, null, WallFinish.Paint, null, DoorStyle.Standard, WindowStyle.Tall),
         CareSpaceKind.Clinic or CareSpaceKind.DoctorsOffice or CareSpaceKind.OutreachOffice or CareSpaceKind.PalsOffice or CareSpaceKind.Echo or CareSpaceKind.Eeg
-            or CareSpaceKind.Ultrasound => new(FloorFinish.CarpetTiles, null, WallFinish.Stripe),
-        CareSpaceKind.StaffRoom => new(FloorFinish.WoodPlanks, null, WallFinish.WoodPanel),
-        CareSpaceKind.Cafeteria => new(FloorFinish.Chequer, null, WallFinish.WoodPanel),
-        CareSpaceKind.PhysioGym => new(FloorFinish.WoodPlanks, "#E3C79F", WallFinish.Stripe),
-        CareSpaceKind.NursesStation or CareSpaceKind.Pharmacy or CareSpaceKind.VendingPoint => new(FloorFinish.Vinyl, null, WallFinish.Paint),
+            or CareSpaceKind.Ultrasound => new(FloorFinish.CarpetTiles, null, WallFinish.Stripe, null, DoorStyle.Standard, WindowStyle.Blinds),
+        CareSpaceKind.StaffRoom => new(FloorFinish.WoodPlanks, null, WallFinish.WoodPanel, null, DoorStyle.Walnut),
+        CareSpaceKind.Cafeteria => new(FloorFinish.Parquet, null, WallFinish.Brick, null, DoorStyle.Glazed, WindowStyle.Tall),
+        CareSpaceKind.PhysioGym => new(FloorFinish.WoodPlanks, "#E3C79F", WallFinish.Stripe, null, DoorStyle.Glazed),
+        CareSpaceKind.Pharmacy => new(FloorFinish.Vinyl, null, WallFinish.Paint, null, DoorStyle.Fire),
+        CareSpaceKind.NursesStation or CareSpaceKind.VendingPoint => new(FloorFinish.Vinyl, null, WallFinish.Paint),
         _ => RoomDecor.Standard,
     };
 

@@ -159,6 +159,7 @@ public partial class TopDownView : Node2D
                 _decorBuilt = _world.DecorVersion;
                 _floors.Repaint();
                 _bands.QueueRedraw();
+                _walls.QueueRedraw();
             }
 
             return;

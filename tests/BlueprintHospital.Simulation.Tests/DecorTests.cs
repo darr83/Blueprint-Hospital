@@ -136,4 +136,69 @@ public class DecorTests
         Assert.False(loaded.Sim.HasDecorDefault("staff_room"));
         _ = room;
     }
+
+    [Fact]
+    public void New_doors_are_charged_per_doorway_and_windows_by_floor_area()
+    {
+        var (h, room) = WithStaffRoom();
+        var now = h.Sim.DecorOf(room);
+        var look = now with { Door = DoorStyle.Glazed, Windows = WindowStyle.Blinds };
+
+        var expected = (int)Math.Round((room.Doors.Count * DecorCatalogue.PricePerDoor(DoorStyle.Glazed))
+            + (room.AreaSquareMetres * DecorCatalogue.PricePerSquareMetre(WindowStyle.Blinds)));
+        Assert.Equal(expected, h.Sim.DecorateCost(room, look));
+        Assert.True(h.Sim.Decorate(room.Id, look).CanBuild);
+        Assert.Equal(DoorStyle.Glazed, h.Sim.DecorOf(room).Door);
+        Assert.Equal(WindowStyle.Blinds, h.Sim.DecorOf(room).Windows);
+        Assert.Equal(0, h.Sim.DecorateCost(room, look));
+    }
+
+    [Fact]
+    public void Doors_windows_and_the_new_finishes_survive_save_and_load()
+    {
+        var (h, room) = WithStaffRoom();
+        var look = new RoomDecor(FloorFinish.Parquet, null, WallFinish.Mural, "#DCEBF5", DoorStyle.Fire, WindowStyle.Frosted);
+        Assert.True(h.Sim.Decorate(room.Id, look).CanBuild);
+
+        var save = SaveSerializer.Deserialize(SaveSerializer.Serialize(new SaveGame
+        {
+            Clock = h.Clock.CaptureState(),
+            Layout = h.Sim.CaptureLayout(),
+            People = h.Sim.CapturePeople(),
+        }));
+        var loaded = new SimulationHarness();
+        loaded.Clock.RestoreState(save.Clock);
+        loaded.Sim.RestoreLayout(save.Layout!);
+        loaded.Sim.RestorePeople(save.People!);
+
+        Assert.Equal(look, loaded.Sim.DecorOf(loaded.Sim.FindSpace(room.Id)!));
+    }
+
+    [Fact]
+    public void Older_finishes_without_doors_or_windows_load_as_standard_doors_and_windows()
+    {
+        var (h, room) = WithStaffRoom();
+        Assert.True(h.Sim.Decorate(room.Id, new RoomDecor(FloorFinish.Terrazzo, null, WallFinish.Paint)).CanBuild);
+        var json = SaveSerializer.Serialize(new SaveGame { Clock = h.Clock.CaptureState(), Layout = h.Sim.CaptureLayout(), People = h.Sim.CapturePeople() })
+            .Replace(",\"door\":\"standard\"", string.Empty, StringComparison.Ordinal)
+            .Replace(",\"windows\":\"standard\"", string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"door\":\"standard\"", json, StringComparison.Ordinal);
+        var save = SaveSerializer.Deserialize(json);
+        var loaded = new SimulationHarness();
+        loaded.Sim.RestoreLayout(save.Layout!);
+        loaded.Sim.RestorePeople(save.People!);
+
+        var restored = loaded.Sim.DecorOf(loaded.Sim.FindSpace(room.Id)!);
+        Assert.Equal(FloorFinish.Terrazzo, restored.Floor);
+        Assert.Equal(DoorStyle.Standard, restored.Door);
+        Assert.Equal(WindowStyle.Standard, restored.Windows);
+    }
+
+    [Fact]
+    public void Theatres_start_with_hygienic_doors_and_cladding()
+    {
+        var look = DecorCatalogue.StartingLook(CareSpaceKind.Theatre);
+        Assert.Equal(DoorStyle.Hygienic, look.Door);
+        Assert.Equal(WallFinish.Cladding, look.Walls);
+    }
 }

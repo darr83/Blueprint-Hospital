@@ -103,6 +103,11 @@ public partial class ArtShots : Node
                     BuildDecor(h);
                 }
 
+                if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--art-styles") >= 0)
+                {
+                    DecorateStyles(h);
+                }
+
                 if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--art-minors") >= 0)
                 {
                     BuildMinorsRoom(h);
@@ -241,6 +246,16 @@ public partial class ArtShots : Node
                     return (IsoDraw.ToScreen(v[0], v[1]), (float)v[2]);
                 }),
             }
+            : _styles
+            ? new (string Name, Func<HospitalScene, (Vector2 At, float Zoom)> Frame)[]
+            {
+                ("styles_overview", h => { DecorUi(h, null); return Overview(h); }),
+                ("styles_rooms", h => { DecorUi(h, null); return RoomsAt(h, "minors", 1.3f); }),
+                ("styles_rooms_far", h => { DecorUi(h, null); return RoomsAt(h, "resus", 1.3f); }),
+                ("styles_screens", h => { DecorUi(h, null); return (IsoDraw.ToScreen(_screensAt.X, _screensAt.Y), 1.6f); }),
+                ("styles_panel", h => { StylesPanel(h); return RoomsAt(h, "majors", 1.4f); }),
+                ("styles_panel_doors", h => { StylesPanel(h); h.Hud.Decorate.ScrollToOpenings(); return RoomsAt(h, "majors", 1.4f); }),
+            }
             : _decor
             ? new (string Name, Func<HospitalScene, (Vector2 At, float Zoom)> Frame)[]
             {
@@ -334,6 +349,77 @@ public partial class ArtShots : Node
     /// Review: the test wing with a corridor dressed with decorations, opening into an open area with a lounge
     /// corner, cafe tables, planters and a row of each chair style.
     /// </summary>
+    /// <summary>Redecorates the starting rooms with a spread of the door, window, wall and floor styles, to review them side by side.</summary>
+    private bool _styles;
+    private static (double X, double Y) _screensAt = (60, 12);
+
+    /// <summary>The Decorate panel open on Majors 1 (Build mode), to show its door and window choices.</summary>
+    private static void StylesPanel(HospitalScene h)
+    {
+        DecorUi(h, "panel");
+        if (h.Session.Simulation.Spaces.FirstOrDefault(s => s.TemplateId.Contains("majors", StringComparison.Ordinal)) is { } room)
+        {
+            h.Hud.ShowDecorate(room);
+        }
+    }
+
+    private void DecorateStyles(HospitalScene h)
+    {
+        _styles = true;
+        var sim = h.Session.Simulation;
+        sim.AdjustBalance(10_000_000);
+        var looks = new (string Template, Simulation.Hospital.RoomDecor Look)[]
+        {
+            ("minors", new(Simulation.Hospital.FloorFinish.Marble, null, Simulation.Hospital.WallFinish.Mural, null, Simulation.Hospital.DoorStyle.Glazed, Simulation.Hospital.WindowStyle.Tall)),
+            ("staff_room", new(Simulation.Hospital.FloorFinish.Parquet, null, Simulation.Hospital.WallFinish.Brick, null, Simulation.Hospital.DoorStyle.Walnut, Simulation.Hospital.WindowStyle.Blinds)),
+            ("majors", new(Simulation.Hospital.FloorFinish.StuddedRubber, null, Simulation.Hospital.WallFinish.Cladding, null, Simulation.Hospital.DoorStyle.Hygienic, Simulation.Hospital.WindowStyle.Frosted)),
+            ("resus", new(Simulation.Hospital.FloorFinish.SafetyVinyl, null, Simulation.Hospital.WallFinish.Wallpaper, null, Simulation.Hospital.DoorStyle.Fire, Simulation.Hospital.WindowStyle.HighLevel)),
+            ("triage", new(Simulation.Hospital.FloorFinish.Vinyl, null, Simulation.Hospital.WallFinish.Paint, null, Simulation.Hospital.DoorStyle.Painted, Simulation.Hospital.WindowStyle.Blinds)),
+            ("doctors_office", new(Simulation.Hospital.FloorFinish.CarpetTiles, null, Simulation.Hospital.WallFinish.Stripe, null, Simulation.Hospital.DoorStyle.Painted, Simulation.Hospital.WindowStyle.Blinds)),
+        };
+        var used = new System.Collections.Generic.HashSet<string>();
+        foreach (var space in sim.Spaces.Where(s => s.HasWalls).ToList())
+        {
+            foreach (var (template, look) in looks)
+            {
+                if (space.TemplateId.Contains(template, StringComparison.Ordinal) && used.Add(space.Id))
+                {
+                    // Alternate the second room of a kind to the next style along, so pairs differ.
+                    var variant = sim.Spaces.Count(o => o.TemplateId == space.TemplateId && string.CompareOrdinal(o.Id, space.Id) < 0) % 2 == 1
+                        ? look with { Door = Simulation.Hospital.DoorStyle.Painted, Windows = Simulation.Hospital.WindowStyle.Standard, Walls = Simulation.Hospital.WallFinish.Wallpaper }
+                        : look;
+                    var result = sim.Decorate(space.Id, variant);
+                    GD.Print($"[ArtShots] styles {space.Name}: {(result.CanBuild ? "ok" : string.Join("; ", result.Problems))}");
+                    break;
+                }
+            }
+        }
+
+        // The freestanding walls and screens, along the widest corridor, a few tiles apart.
+        if (sim.Spaces.Where(s => s.Kind == Simulation.Hospital.CareSpaceKind.Corridor).OrderByDescending(s => s.Rect.Area).FirstOrDefault() is { } corridor)
+        {
+            var x = corridor.Rect.X + 3;
+            foreach (var (id, colour) in new (string, string?)[] { ("partition_wall", "#B9DCD8"), ("glass_screen", null), ("green_wall", null), ("privacy_screen", null) })
+            {
+                for (; x < corridor.Rect.Right - 4; x++)
+                {
+                    var result = sim.PlaceDecoration(id, new Simulation.World.GridCoord(x, corridor.Rect.Bottom - 1), Simulation.World.WallSide.North, colour);
+                    if (result.CanBuild)
+                    {
+                        GD.Print($"[ArtShots] styles {id} at {x},{corridor.Rect.Bottom - 1} in {corridor.Rect}");
+                        if (id == "partition_wall")
+                        {
+                            _screensAt = (x, corridor.Rect.Bottom - 2);
+                        }
+
+                        x += 6;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     private void BuildDecor(HospitalScene h)
     {
         _decor = true;
@@ -649,6 +735,12 @@ public partial class ArtShots : Node
         var (x0, y0) = (rooms.Min(r => r.Rect.X), rooms.Min(r => r.Rect.Y));
         var (x1, y1) = (rooms.Max(r => r.Rect.Right), rooms.Max(r => r.Rect.Bottom));
         return (IsoDraw.ToScreen((x0 + x1) / 2.0, (y0 + y1) / 2.0), 0.55f);
+    }
+
+    private static (Vector2, float) RoomsAt(HospitalScene h, string template, float zoom)
+    {
+        var room = h.Session.Simulation.Spaces.First(s => s.TemplateId.Contains(template, StringComparison.Ordinal));
+        return (IsoDraw.ToScreen(room.Rect.X + (room.Rect.Width / 2.0), room.Rect.Y + (room.Rect.Length / 2.0)), zoom);
     }
 
     private static (Vector2, float) BedCloseUp(HospitalScene h)

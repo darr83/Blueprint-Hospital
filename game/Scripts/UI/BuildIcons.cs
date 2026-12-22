@@ -25,6 +25,10 @@ public static class BuildIcons
         ["stand"] = "<path d='M4 4h16v10H4z'/><path d='M7 14v7M17 14v7M7 7h4M7 10h6M14 7h3'/>",
         ["planter"] = "<path d='M3 14h18l-2 6H5z'/><path d='M6 14c0-3 1-5 3-6M12 14V7M18 14c0-3-1-5-3-6M9 14c-1-2 0-4 0-5'/>",
         ["kiosk"] = "<rect x='7' y='3' width='10' height='10' rx='1.5'/><path d='M12 13v6M8 21h8'/><path d='M11 7h2M12 7v3'/>",
+        ["partition"] = "<path d='M3 5h18v14H3z'/><path d='M3 8h18M6 19v2M18 19v2'/>",
+        ["glassscreen"] = "<path d='M3 5h18v14H3z'/><path d='M12 5v14M6 9l3-3M14 9l3-3'/><path d='M5 19v2M19 19v2'/>",
+        ["greenwall"] = "<path d='M3 4h18v16H3z'/><circle cx='8' cy='9' r='2'/><circle cx='15' cy='8' r='2'/><circle cx='11' cy='14' r='2'/><circle cx='17' cy='15' r='2'/>",
+        ["screen"] = "<path d='M3 6l5-2v14l-5 2zM8 4l8 2v14l-8-2zM16 6l5-2v14l-5 2z'/>",
         ["lamp"] = "<path d='M8 3h8l2 6H6z'/><path d='M12 9v10M8 21h8'/>",
         ["sofa"] = "<path d='M5 10V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3'/><path d='M3 10a2 2 0 0 1 2 2v2h14v-2a2 2 0 0 1 4 0v6H1v-6a2 2 0 0 1 2-2z'/><path d='M4 18v2M20 18v2'/>",
         ["armchair"] = "<path d='M7 10V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4'/><path d='M5 10a2 2 0 0 1 2 2v2h10v-2a2 2 0 0 1 4 0v6H3v-6a2 2 0 0 1 2-2z'/><path d='M6 18v2M18 18v2'/>",
@@ -118,7 +122,7 @@ public static class BuildIcons
         ["play_room"] = "blocks", ["teen_room"] = "gamepad", ["parents_room"] = "mug",
         ["outpatient_reception"] = "reception", ["pharmacy"] = "pharmacy", ["cafeteria"] = "facilities", ["vending_point"] = "vend",
         ["accessible_toilet"] = "access", ["cleaning_room"] = "mop", ["open_area"] = "openarea",
-        ["decor:plant"] = "plant", ["decor:palm"] = "palm", ["decor:bench"] = "bench", ["decor:water_cooler"] = "cooler", ["decor:bins"] = "bins", ["decor:leaflet_rack"] = "leaflets", ["decor:gel_station"] = "gel", ["decor:fish_tank"] = "fish", ["decor:sculpture"] = "sculpture", ["decor:notice_stand"] = "stand", ["decor:planter"] = "planter", ["decor:kiosk"] = "kiosk", ["decor:floor_lamp"] = "lamp", ["decor:sofa"] = "sofa", ["decor:armchair"] = "armchair", ["decor:coffee_table"] = "coffeetable", ["decor:cafe_table"] = "cafetable", ["decor:rug"] = "rug", ["decor:bookcase"] = "bookcase", ["decor:picture"] = "picture", ["decor:notice_board"] = "board", ["decor:clock"] = "clock", ["decor:tv"] = "tv",
+        ["decor:plant"] = "plant", ["decor:palm"] = "palm", ["decor:bench"] = "bench", ["decor:water_cooler"] = "cooler", ["decor:bins"] = "bins", ["decor:leaflet_rack"] = "leaflets", ["decor:gel_station"] = "gel", ["decor:fish_tank"] = "fish", ["decor:sculpture"] = "sculpture", ["decor:notice_stand"] = "stand", ["decor:planter"] = "planter", ["decor:kiosk"] = "kiosk", ["decor:floor_lamp"] = "lamp", ["decor:partition_wall"] = "partition", ["decor:glass_screen"] = "glassscreen", ["decor:green_wall"] = "greenwall", ["decor:privacy_screen"] = "screen", ["decor:sofa"] = "sofa", ["decor:armchair"] = "armchair", ["decor:coffee_table"] = "coffeetable", ["decor:cafe_table"] = "cafetable", ["decor:rug"] = "rug", ["decor:bookcase"] = "bookcase", ["decor:picture"] = "picture", ["decor:notice_board"] = "board", ["decor:clock"] = "clock", ["decor:tv"] = "tv",
     };
 
     private static readonly Dictionary<string, Texture2D> Cache = new();

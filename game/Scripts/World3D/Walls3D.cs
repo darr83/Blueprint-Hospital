@@ -71,16 +71,100 @@ public partial class Walls3D : Node3D
 
     private static readonly Color Pane = new("#BFE3F2", 0.38f);
 
-    /// <summary>One tile of glass front: a low wall, frame rails, and a pane up to a header (the wall posts between tiles are the mullions).</summary>
-    private static void GlassFront(MeshBatch walls, MeshBatch panes, int x, int y, bool horizontal, float t, float h)
+    private static readonly Color FrostedPane = new("#E6F0F4", 0.82f);
+    private static readonly Color BlindSlat = new("#EEF1F3");
+
+    /// <summary>
+    /// One tile of glass front: a low wall, frame rails, and a pane up to a header (the wall posts between
+    /// tiles are the mullions). The room's window style (Decorate) sets how tall the glass is, frosts it
+    /// or hangs blinds behind it on the room side.
+    /// </summary>
+    private static void GlassFront(MeshBatch walls, MeshBatch panes, int x, int y, bool horizontal, float t, float h, RoomFronts.Panel panel)
     {
+        var style = panel.Windows;
         var (gx, gy, gw, gl) = horizontal ? ((double)x, y - (t / 2.0), 1.0, (double)t) : (x - (t / 2.0), (double)y, (double)t, 1.0);
-        var sill = h * 0.3f;
+        var (sill, head) = style switch
+        {
+            WindowStyle.Tall => (Kit3D.H(7) + 0.02f, h * 0.93f),
+            WindowStyle.HighLevel => (h * 0.62f, h * 0.88f),
+            _ => (h * 0.3f, h * 0.88f),
+        };
         walls.Block(gx, gy, gw, gl, sill, WallFace);
-        walls.Block(gx, gy, gw, gl, h * 0.12f, WallFace, h * 0.88f);
-        walls.Block(gx - (horizontal ? 0 : 0.01), gy - (horizontal ? 0.01 : 0), gw + (horizontal ? 0 : 0.02), gl + (horizontal ? 0.02 : 0), h * 0.025f, FrameFace, sill);
-        walls.Block(gx - (horizontal ? 0 : 0.01), gy - (horizontal ? 0.01 : 0), gw + (horizontal ? 0 : 0.02), gl + (horizontal ? 0.02 : 0), h * 0.02f, FrameFace, h * 0.86f);
-        panes.Block(gx + (horizontal ? 0 : t * 0.4), gy + (horizontal ? t * 0.4 : 0), horizontal ? 1 : t * 0.2, horizontal ? t * 0.2 : 1, h * 0.58f, Pane, sill);
+        walls.Block(gx, gy, gw, gl, h - head, WallFace, head);
+        var (fx, fy, fw, fl) = (gx - (horizontal ? 0 : 0.01), gy - (horizontal ? 0.01 : 0), gw + (horizontal ? 0 : 0.02), gl + (horizontal ? 0.02 : 0));
+        walls.Block(fx, fy, fw, fl, h * 0.025f, FrameFace, sill);
+        walls.Block(fx, fy, fw, fl, h * 0.02f, FrameFace, head - (h * 0.02f));
+        if (style == WindowStyle.Tall)
+        {
+            // A slim transom rail across the tall glass.
+            walls.Block(fx, fy, fw, fl, h * 0.015f, FrameFace, h * 0.66f);
+        }
+
+        var glassH = head - sill - (h * 0.02f);
+        panes.Block(gx + (horizontal ? 0 : t * 0.4), gy + (horizontal ? t * 0.4 : 0), horizontal ? 1 : t * 0.2, horizontal ? t * 0.2 : 1, glassH, style == WindowStyle.Frosted ? FrostedPane : Pane, sill);
+        if (style == WindowStyle.Frosted)
+        {
+            // A clear strip across the top of the manifestation, so the glass still reads as glass.
+            panes.Block(gx + (horizontal ? 0 : t * 0.39), gy + (horizontal ? t * 0.39 : 0), horizontal ? 1 : t * 0.22, horizontal ? t * 0.22 : 1, glassH * 0.18f, Pane, sill + (glassH * 0.78f));
+        }
+
+        if (style == WindowStyle.Blinds)
+        {
+            // Venetian blinds hung just inside the glass, two-thirds down, with their head box.
+            var inside = -(t * 0.3);
+            var (bx, by) = horizontal ? (gx + 0.03, y + (panel.OutY * inside) - 0.01) : (x + (panel.OutX * inside) - 0.01, gy + 0.03);
+            var (bw, bl) = horizontal ? (0.94, 0.02) : (0.02, 0.94);
+            walls.Block(bx, by - (horizontal ? 0.01 : 0), bw + (horizontal ? 0 : 0.02), bl + (horizontal ? 0.02 : 0), 0.05f, FrameTop, head - (h * 0.02f) - 0.05f);
+            var drop = glassH * 0.68f;
+            for (var k = 0; k < 9; k++)
+            {
+                walls.Block(bx, by, bw, bl, 0.022f, BlindSlat, head - (h * 0.02f) - 0.06f - ((k + 1) * drop / 9f));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The window seen from inside a room through its outside wall: a frame, sill and pane of daylight
+    /// on the wall's inner face, matching the windows on the outside (the room's window style frosts
+    /// them or hangs blinds; rooms set to no windows keep plain wall).
+    /// </summary>
+    private static void InsideWindow(MeshBatch walls, MeshBatch glow, int x, int y, bool horizontal, int inward, float h, WindowStyle style, double a0, double a1)
+    {
+        var t = (float)WorldLayer.WallThickness;
+        var wb = 0.58f;
+        var wt = FullHeight - 0.46f;
+        if (wt > h - 0.05f)
+        {
+            return;
+        }
+
+        (double X, double Y, double W, double L) Part(float proud, double s0, double s1) => horizontal
+            ? (x + s0, y + (inward * (t / 2)) + (inward < 0 ? -proud : 0), s1 - s0, proud)
+            : (x + (inward * (t / 2)) + (inward < 0 ? -proud : 0), y + s0, proud, s1 - s0);
+        void Put(MeshBatch m, (double X, double Y, double W, double L) p, float from, float to, Color c) => m.Block(p.X, p.Y, p.W, p.L, to - from, c, from);
+
+        Put(walls, Part(0.02f, a0 - 0.04, a1 + 0.04), wb - 0.04f, wt + 0.04f, FrameFace);
+        var sky = style == WindowStyle.Frosted ? new Color("#E9F1F5") : new Color("#BFE0F2");
+        Put(glow, Part(0.026f, a0, a1), wb, wt, sky);
+        if (style != WindowStyle.Frosted)
+        {
+            // Daylight is brighter at the top; a hint of green outside along the bottom.
+            Put(glow, Part(0.028f, a0, a1), wt - 0.16f, wt, new Color("#DDF0FA"));
+            Put(glow, Part(0.028f, a0, a1), wb, wb + 0.1f, new Color("#A9CFA0"));
+        }
+
+        Put(walls, Part(0.03f, a0, a1), wb + ((wt - wb) * 0.55f), wb + ((wt - wb) * 0.55f) + 0.03f, FrameFace);
+        Put(walls, Part(0.1f, a0 - 0.06, a1 + 0.06), wb - 0.08f, wb - 0.04f, new Color("#E8EAE6"));
+        if (style == WindowStyle.Blinds)
+        {
+            var drop = (wt - wb) * 0.6f;
+            Put(walls, Part(0.06f, a0 - 0.02, a1 + 0.02), wt - 0.02f, wt + 0.04f, FrameTop);
+            for (var k = 0; k < 8; k++)
+            {
+                var z = wt - 0.03f - ((k + 1) * drop / 8f);
+                Put(walls, Part(0.05f, a0, a1), z, z + 0.02f, BlindSlat);
+            }
+        }
     }
 
     public void Rebuild()
@@ -92,6 +176,7 @@ public partial class Walls3D : Node3D
 
         _doors.Clear();
         _sliding.Clear();
+        LeafStyles.Clear();
         var world = _view.World;
         var h = Height;
         const float t = (float)WorldLayer.WallThickness;
@@ -106,9 +191,9 @@ public partial class Walls3D : Node3D
         var panes = new MeshBatch { Kind = SurfaceKind.Glaze };
         foreach (var (x, y, horizontal) in world.WallEdges)
         {
-            if (fronts.Glass.ContainsKey((x, y, horizontal)))
+            if (fronts.Glass.TryGetValue((x, y, horizontal), out var glazing))
             {
-                GlassFront(walls, panes, x, y, horizontal, t, h);
+                GlassFront(walls, panes, x, y, horizontal, t, h, glazing);
                 points.Add((x, y));
                 points.Add(horizontal ? (x + 1, y) : (x, y + 1));
                 continue;
@@ -172,6 +257,13 @@ public partial class Walls3D : Node3D
             }
         }
 
+        // Windows in the outside walls, seen from inside the rooms they light.
+        var daylight = new MeshBatch { Kind = SurfaceKind.Glaze };
+        if (!Cutaway)
+        {
+            InsideWindows(walls, daylight, h);
+        }
+
         // Lifts and stairwells are roofed over at wall height (or the cut-down height in the cutaway).
         foreach (var space in _view.Simulation.Spaces.Where(s => IsoDraw.OnViewFloor(s.Rect.Y) && RoomSigns.Roofed(s)))
         {
@@ -179,6 +271,12 @@ public partial class Walls3D : Node3D
         }
 
         walls.AddTo(this);
+        if (daylight.AddTo(this, shadow: false) is { } sky)
+        {
+            sky.Name = "Daylight";
+            sky.MaterialOverride = Kit3D.VertexColoursUnshaded;
+        }
+
         if (panes.AddTo(this, alpha: true, shadow: false) is { } glass)
         {
             glass.Name = "Windows";
@@ -209,6 +307,60 @@ public partial class Walls3D : Node3D
             {
                 AddEntrance(entrance);
             }
+        }
+    }
+
+    /// <summary>How many tiles of outside window were drawn on the inner face of the outside walls, for checks.</summary>
+    public int InsideWindowCount { get; private set; }
+
+    /// <summary>
+    /// Every tile of outside wall that has a window on the outside (the same slots the cladding uses)
+    /// gets its inner face drawn when a room or corridor lies behind it, in that room's window style.
+    /// </summary>
+    private void InsideWindows(MeshBatch walls, MeshBatch glow, float h)
+    {
+        InsideWindowCount = 0;
+        var sim = _view.Simulation;
+        var site = sim.Site;
+        var spaces = _view.World.ViewSpaces.ToList();
+        var shift = (int)Math.Round(IsoDraw.FloorShift);
+        bool Inside(int x, int y) => Outside3D.IsBuildingFloor(site, x, y - shift);
+        CareSpace? RoomAt(int x, int y) => spaces.Where(s => x >= s.Rect.X && x < s.Rect.Right && y >= s.Rect.Y && y < s.Rect.Bottom).OrderBy(s => s.Rect.Area).FirstOrDefault();
+        foreach (var (x, y, horizontal) in _view.World.WallEdges)
+        {
+            var (inA, inB) = horizontal ? (Inside(x, y - 1), Inside(x, y)) : (Inside(x - 1, y), Inside(x, y));
+            if (inA == inB)
+            {
+                continue;
+            }
+
+            var inward = inB ? 1 : -1;
+            var index = horizontal ? x : y;
+            if (Outside3D.WindowSpan(index) is not { } span)
+            {
+                continue;
+            }
+
+            var (rx, ry) = horizontal ? (x, inB ? y : y - 1) : (inB ? x : x - 1, y);
+            var room = RoomAt(rx, ry);
+            if (room is not null && (room.IsShaft || RoomFronts.KeepsSolid(room) && room.Kind is not (CareSpaceKind.Toilets or CareSpaceKind.AccessibleToilet or CareSpaceKind.StaffToilet)))
+            {
+                continue;
+            }
+
+            var style = room is null ? WindowStyle.Standard : DecorArt.LookOf(sim, room).Windows;
+            if (room is not null && room.Kind is CareSpaceKind.Toilets or CareSpaceKind.AccessibleToilet or CareSpaceKind.StaffToilet)
+            {
+                style = WindowStyle.Frosted;
+            }
+
+            if (style == WindowStyle.Solid)
+            {
+                continue;
+            }
+
+            InsideWindow(walls, glow, x, y, horizontal, inward, h, style, span.From, span.To);
+            InsideWindowCount++;
         }
     }
 
@@ -566,7 +718,8 @@ public partial class Walls3D : Node3D
             return;
         }
 
-        // Leaves hinge at the frame and swing into the room (away from the outward side).
+        // Leaves hinge at the frame and swing into the room (away from the outward side), in the room's door style.
+        var style = DecorArt.LookOf(_view.Simulation, space).Door;
         var unit = horizontal ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
         var inward = new Vector3(-o.X, 0, -o.Y);
         var hinges = new Node3D[leaves];
@@ -590,21 +743,94 @@ public partial class Walls3D : Node3D
             hinge.Rotation = new Vector3(0, yaw, 0);
 
             var leafH = doorH - Kit3D.H(2);
-            var leaf = new MeshBatch { Kind = SurfaceKind.Laminate };
-            // Oak-look leaves with lipped edges, a steel kick plate and push plate, and a tall vision panel.
-            leaf.Box(new Vector3(width / 2, leafH / 2, 0), new Vector3(width, leafH, 0.07f), LeafFace);
-            leaf.Box(new Vector3(width / 2, Kit3D.H(7), 0), new Vector3(width * 0.88f, Kit3D.H(12), 0.08f), KickPlate);
-            leaf.Box(new Vector3(width - 0.03f, leafH / 2, 0), new Vector3(0.05f, leafH, 0.075f), LeafEdge);
-            leaf.Box(new Vector3(0.03f, leafH / 2, 0), new Vector3(0.05f, leafH, 0.075f), LeafEdge);
-            leaf.Box(new Vector3(width * 0.8f, leafH * 0.52f, 0), new Vector3(0.08f, Kit3D.H(9), 0.09f), KickPlate);
-            leaf.Box(new Vector3(width * 0.8f, leafH * 0.5f, 0), new Vector3(0.035f, Kit3D.H(7), 0.15f), Handle);
-            leaf.Box(new Vector3(width * 0.4f, leafH * 0.6f, 0), new Vector3(width * 0.3f, leafH * 0.52f, 0.078f), LeafEdge.Darkened(0.2f));
-            leaf.AddTo(hinge);
-            Kit3D.Box(hinge, new Vector3(width * 0.4f, leafH * 0.6f, 0), new Vector3(width * 0.24f, leafH * 0.47f, 0.085f), Glass, Finish.Gloss, shadow: false);
+            Leaf(hinge, width, leafH, space, style);
             hinges[i] = hinge;
         }
 
         var (mx, my) = RoomSigns.DoorMiddle(space);
         _doors.Add((space, mx, my, hinges, rest));
+    }
+
+    /// <summary>How many door leaves of each style were built last time, for checks.</summary>
+    public Dictionary<DoorStyle, int> LeafStyles { get; } = new();
+
+    /// <summary>
+    /// One door leaf, built along the hinge's local +x: the room's door style (Decorate) sets what it is
+    /// made of and how it is glazed. Every style keeps a handle and a kick or push plate.
+    /// </summary>
+    private void Leaf(Node3D hinge, float width, float leafH, CareSpace space, DoorStyle style)
+    {
+        LeafStyles[style] = LeafStyles.GetValueOrDefault(style) + 1;
+        var (face, edge, trim) = DecorArt.DoorColours(space, style);
+        var leaf = new MeshBatch { Kind = style is DoorStyle.Fire ? SurfaceKind.Metal : style is DoorStyle.Standard or DoorStyle.Walnut ? SurfaceKind.Wood : SurfaceKind.Laminate };
+        var glass = new MeshBatch { Kind = SurfaceKind.Glaze };
+        void PushHandle(float at)
+        {
+            leaf.Box(new Vector3(width * 0.8f, at, 0), new Vector3(0.08f, Kit3D.H(9), 0.09f), KickPlate);
+            leaf.Box(new Vector3(width * 0.8f, at - 0.02f, 0), new Vector3(0.035f, Kit3D.H(7), 0.15f), Walls3D.Handle);
+        }
+
+        switch (style)
+        {
+            case DoorStyle.Glazed:
+            {
+                // A slim aluminium frame round one big pane, with a mid rail and a solid bottom rail.
+                var rail = 0.07f;
+                leaf.Box(new Vector3(width / 2, leafH - (rail / 2), 0), new Vector3(width, rail, 0.07f), face);
+                leaf.Box(new Vector3(width / 2, Kit3D.H(7), 0), new Vector3(width, Kit3D.H(14), 0.07f), face);
+                leaf.Box(new Vector3(rail / 2, leafH / 2, 0), new Vector3(rail, leafH, 0.07f), face);
+                leaf.Box(new Vector3(width - (rail / 2), leafH / 2, 0), new Vector3(rail, leafH, 0.07f), face);
+                leaf.Box(new Vector3(width / 2, leafH * 0.52f, 0), new Vector3(width, 0.05f, 0.072f), edge);
+                PushHandle(leafH * 0.5f);
+                glass.Box(new Vector3(width / 2, (leafH + Kit3D.H(14)) / 2, 0), new Vector3(width - (rail * 2), leafH - Kit3D.H(14) - rail, 0.03f), Glass);
+                break;
+            }
+
+            case DoorStyle.Fire:
+            {
+                // A grey steel fire door: narrow wired vision panel, push plate, deep kick plate and the blue
+                // "keep shut" sign on its face.
+                leaf.Box(new Vector3(width / 2, leafH / 2, 0), new Vector3(width, leafH, 0.07f), face);
+                leaf.Box(new Vector3(width - 0.025f, leafH / 2, 0), new Vector3(0.04f, leafH, 0.074f), edge);
+                leaf.Box(new Vector3(0.025f, leafH / 2, 0), new Vector3(0.04f, leafH, 0.074f), edge);
+                leaf.Box(new Vector3(width / 2, Kit3D.H(8), 0), new Vector3(width * 0.92f, Kit3D.H(16), 0.08f), KickPlate);
+                leaf.Box(new Vector3(width * 0.42f, leafH * 0.72f, 0), new Vector3(width * 0.2f, leafH * 0.32f, 0.078f), edge.Darkened(0.2f));
+                leaf.Box(new Vector3(width * 0.42f, leafH * 0.48f, 0), new Vector3(width * 0.2f, Kit3D.H(2.5f), 0.08f), new Color("#1E5FA8"));
+                leaf.Box(new Vector3(width / 2, leafH * 0.5f, 0), new Vector3(width * 0.7f, 0.04f, 0.13f), trim);
+                glass.Box(new Vector3(width * 0.42f, leafH * 0.72f, 0), new Vector3(width * 0.15f, leafH * 0.28f, 0.085f), Glass);
+                break;
+            }
+
+            case DoorStyle.Hygienic:
+            {
+                // A white wipe-clean leaf with a round porthole, a full-width coloured kick plate and a push plate.
+                leaf.Box(new Vector3(width / 2, leafH / 2, 0), new Vector3(width, leafH, 0.07f), face);
+                leaf.Box(new Vector3(width - 0.02f, leafH / 2, 0), new Vector3(0.03f, leafH, 0.074f), edge);
+                leaf.Box(new Vector3(0.02f, leafH / 2, 0), new Vector3(0.03f, leafH, 0.074f), edge);
+                leaf.Box(new Vector3(width / 2, Kit3D.H(10), 0), new Vector3(width * 0.96f, Kit3D.H(20), 0.08f), trim);
+                var porthole = new Vector3(width * 0.5f, leafH * 0.68f, 0);
+                var turn = new Basis(Vector3.Right, Mathf.Pi / 2);
+                leaf.Cylinder(porthole, width * 0.21f, 0.082f, width * 0.21f, KickPlate, turn);
+                leaf.Box(new Vector3(width * 0.82f, leafH * 0.48f, 0), new Vector3(0.1f, Kit3D.H(12), 0.085f), KickPlate);
+                glass.Cylinder(porthole, width * 0.165f, 0.09f, width * 0.165f, Glass, turn);
+                break;
+            }
+
+            default:
+            {
+                // Oak, walnut or painted leaves with lipped edges, a steel kick plate and push plate, and a tall vision panel.
+                leaf.Box(new Vector3(width / 2, leafH / 2, 0), new Vector3(width, leafH, 0.07f), face);
+                leaf.Box(new Vector3(width / 2, Kit3D.H(7), 0), new Vector3(width * 0.88f, Kit3D.H(12), 0.08f), trim);
+                leaf.Box(new Vector3(width - 0.03f, leafH / 2, 0), new Vector3(0.05f, leafH, 0.075f), edge);
+                leaf.Box(new Vector3(0.03f, leafH / 2, 0), new Vector3(0.05f, leafH, 0.075f), edge);
+                PushHandle(leafH * 0.52f);
+                leaf.Box(new Vector3(width * 0.4f, leafH * 0.6f, 0), new Vector3(width * 0.3f, leafH * 0.52f, 0.078f), edge.Darkened(0.2f));
+                glass.Box(new Vector3(width * 0.4f, leafH * 0.6f, 0), new Vector3(width * 0.24f, leafH * 0.47f, 0.085f), Glass);
+                break;
+            }
+        }
+
+        leaf.AddTo(hinge);
+        glass.AddTo(hinge, alpha: true, shadow: false);
     }
 }
