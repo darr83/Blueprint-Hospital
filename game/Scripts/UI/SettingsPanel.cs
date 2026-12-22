@@ -94,6 +94,16 @@ public partial class SettingsPanel : ModalPanel
         autoStaffNote.CustomMinimumSize = new Vector2(400, 0);
         right.AddChild(autoStaffNote);
         right.AddChild(Decorations);
+        Autosave = new OptionButton { CustomMinimumSize = new Vector2(200, 0) };
+        foreach (var minutes in GameSettings.AutosaveChoices)
+        {
+            Autosave.AddItem(minutes == 0 ? "Off" : $"Every {minutes} minutes", minutes);
+        }
+
+        Autosave.Selected = System.Math.Max(0, System.Array.IndexOf(GameSettings.AutosaveChoices, settings.AutosaveMinutes));
+        AddRow(right, "Autosave", Autosave);
+        var background = new CheckBox { Text = "Pause when the game window is in the background", ButtonPressed = settings.PauseInBackground };
+        right.AddChild(background);
 
         var audio = BlueprintHospital.Audio.AudioSettings.Current;
         right.AddChild(UiStyle.Body("Sound", muted: true));
@@ -126,6 +136,8 @@ public partial class SettingsPanel : ModalPanel
             settings.ShowGridByDefault = grid.ButtonPressed;
             settings.AutoStaffNewRooms = AutoStaff.ButtonPressed;
             settings.SeasonalDecorations = Decorations.ButtonPressed;
+            settings.AutosaveMinutes = Autosave.GetItemId(Autosave.Selected);
+            settings.PauseInBackground = background.ButtonPressed;
             GameManager.Instance.SaveSettings();
             audio.Master = (float)master.Value;
             audio.Ambience = (float)ambience.Value;
@@ -145,6 +157,9 @@ public partial class SettingsPanel : ModalPanel
 
     /// <summary>The "Seasonal decorations" tick box.</summary>
     public CheckBox Decorations { get; }
+
+    /// <summary>How often the game autosaves.</summary>
+    public OptionButton Autosave { get; }
 
     public Button SaveButton { get; private set; } = null!;
 

@@ -116,10 +116,28 @@ public partial class MentalHealthWardShots : Node
                 break;
             case 4:
                 Save("4_lounge");
-                LineUp(sim, w);
-                Focus(h2, w.X + 6, w.Bottom + 3, view3D ? 3.2f : 2.6f);
+                if (sim.ActivityRooms.FirstOrDefault() is { } activity)
+                {
+                    // A group under way: everyone who can goes along.
+                    Run(h2, () => sim.Patients.Count(p => sim.DayRoomOf(p)?.Id == activity.Id) >= 2, TimeSpan.FromHours(30));
+                    Focus(h2, activity.Rect.X + (activity.Rect.Width / 2.0), activity.Rect.Y + (activity.Rect.Length / 2.0), view3D ? 3.0f : 2.4f);
+                }
+
                 break;
             case 5:
+                Save("4b_activity_room");
+                if (sim.QuietRooms.FirstOrDefault() is { } quiet)
+                {
+                    Focus(h2, quiet.Rect.X + (quiet.Rect.Width / 2.0), quiet.Rect.Y + (quiet.Rect.Length / 2.0), view3D ? 3.4f : 2.8f);
+                }
+
+                break;
+            case 6:
+                Save("4c_quiet_room");
+                LineUp(sim, w);
+                Focus(h2, w.X + 8, w.Bottom + 3, view3D ? 3.0f : 2.4f);
+                break;
+            case 7:
                 Save("5_team");
                 h2.Hud.Visible = true;
                 if (_watched is not null)
@@ -128,7 +146,7 @@ public partial class MentalHealthWardShots : Node
                 }
 
                 break;
-            case 6:
+            case 8:
                 Save("6_patient_panel");
                 GD.Print($"[mental-health-ward] {ward.Name}: {ward.Beds.Count} bedrooms, {ward.Beds.Count(b => b.OccupantId is not null)} in use; in the lounge or garden {sim.DayRoomVisits.Count}.");
                 GD.Print("[mental-health-ward] Done.");
@@ -152,6 +170,8 @@ public partial class MentalHealthWardShots : Node
                      (StaffRole.MentalHealthNurse, 0.5), (StaffRole.MentalHealthNurse, 0.78),
                      (StaffRole.SupportWorker, 0.45), (StaffRole.SupportWorker, 0.7),
                      (StaffRole.Psychiatrist, 0.65), (StaffRole.Psychiatrist, 0.9),
+                     (StaffRole.OccupationalTherapist, 0.55), (StaffRole.OccupationalTherapist, 0.9),
+                     (StaffRole.Psychologist, 0.5), (StaffRole.Psychologist, 0.7), (StaffRole.Psychologist, 0.92),
                  })
         {
             var member = sim.HireStaff(role, null, skill);

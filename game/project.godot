@@ -7,10 +7,15 @@ config_version=5
 
 config/name="Blueprint Hospital"
 config/description="A realistic NHS-inspired hospital management simulation."
-config/version="0.1.0"
+config/version="1.0.0"
 run/main_scene="res://Scenes/Main/MainMenu.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://icon.svg"
+config/windows_native_icon="res://icon.ico"
+boot_splash/bg_color=Color(0.95, 0.96, 0.97, 1)
+boot_splash/image="res://splash_icon.png"
+boot_splash/fullsize=false
+boot_splash/show_image=true
 
 [autoload]
 

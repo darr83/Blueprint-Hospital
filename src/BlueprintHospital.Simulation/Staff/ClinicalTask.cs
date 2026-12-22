@@ -89,6 +89,9 @@ public enum TaskKind
 
     /// <summary>A Mental Health Act assessment: a psychiatrist (or an A&amp;E doctor) and the visiting AMHP decide whether the patient must be detained.</summary>
     MentalHealthActAssessment,
+
+    /// <summary>A psychologist's one-to-one talking therapy session with a patient on a mental health ward, in their bedroom.</summary>
+    TalkingTherapy,
 }
 
 /// <summary>

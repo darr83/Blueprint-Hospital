@@ -66,6 +66,7 @@ public sealed partial class HospitalSimulation
         StaffRole.MentalHealthNurse => new[] { CareSpaceKind.MentalHealthAssessment, CareSpaceKind.Section136Suite },
         StaffRole.Psychiatrist => new[] { CareSpaceKind.MentalHealthAssessment, CareSpaceKind.Section136Suite },
         StaffRole.PalsOfficer => new[] { CareSpaceKind.PalsOffice },
+        StaffRole.OccupationalTherapist => new[] { CareSpaceKind.MentalHealthActivityRoom },
         _ => Array.Empty<CareSpaceKind>(),
     };
 
@@ -84,6 +85,7 @@ public sealed partial class HospitalSimulation
         CareSpaceKind.DeliveryRoom => StaffRole.Midwife,
         CareSpaceKind.MentalHealthAssessment or CareSpaceKind.Section136Suite => StaffRole.MentalHealthNurse,
         CareSpaceKind.PalsOffice => StaffRole.PalsOfficer,
+        CareSpaceKind.MentalHealthActivityRoom => StaffRole.OccupationalTherapist,
         _ => StaffRole.Radiographer,
     };
 
@@ -106,7 +108,7 @@ public sealed partial class HospitalSimulation
             return wards.Count > 0 ? wards : new[] { new StaffPosting(null, "No children's ward yet") };
         }
 
-        if (role == StaffRole.SupportWorker)
+        if (role is StaffRole.SupportWorker or StaffRole.Psychologist)
         {
             // Support workers work on the mental health wards.
             var wards = MentalHealthWards.Select(w => new StaffPosting(w.Id, w.Name)).ToList();
@@ -240,6 +242,12 @@ public sealed partial class HospitalSimulation
                 needs.Add(new(ward.Name, ward.Id, StaffRole.MentalHealthNurse, Math.Max(1, (ward.Beds.Count + PatientsPerMentalHealthNurse - 1) / PatientsPerMentalHealthNurse), Have(StaffRole.MentalHealthNurse, ward.Id)));
                 needs.Add(new(ward.Name, ward.Id, StaffRole.Psychiatrist, 1, Have(StaffRole.Psychiatrist, ward.Id)));
                 needs.Add(new(ward.Name, ward.Id, StaffRole.SupportWorker, Math.Max(1, (ward.Beds.Count + PatientsPerSupportWorker - 1) / PatientsPerSupportWorker), Have(StaffRole.SupportWorker, ward.Id)));
+                if (shift == StaffShift.Day)
+                {
+                    // Talking therapy happens by day.
+                    needs.Add(new(ward.Name, ward.Id, StaffRole.Psychologist, 1, Have(StaffRole.Psychologist, ward.Id)));
+                }
+
                 continue;
             }
 
@@ -288,6 +296,15 @@ public sealed partial class HospitalSimulation
         foreach (var play in SpacesOfKind(CareSpaceKind.PlayRoom).OrderBy(s => s.Id, StringComparer.Ordinal))
         {
             needs.Add(new(play.Name, play.Id, StaffRole.PlaySpecialist, 1, Have(StaffRole.PlaySpecialist, play.Id)));
+        }
+
+        foreach (var activity in SpacesOfKind(CareSpaceKind.MentalHealthActivityRoom).OrderBy(s => s.Id, StringComparer.Ordinal))
+        {
+            if (shift == StaffShift.Day)
+            {
+                // Groups run by day only.
+                needs.Add(new(activity.Name, activity.Id, StaffRole.OccupationalTherapist, 1, Have(StaffRole.OccupationalTherapist, activity.Id)));
+            }
         }
 
         foreach (var pals in SpacesOfKind(CareSpaceKind.PalsOffice).OrderBy(s => s.Id, StringComparer.Ordinal))
