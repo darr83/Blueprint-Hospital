@@ -153,6 +153,9 @@ public sealed class Patient : Agent
     /// <summary>When the psychiatrist last reviewed them on the ward.</summary>
     public DateTime? LastMentalHealthReviewAt { get; set; }
 
+    /// <summary>When a psychologist last gave them a talking therapy session on the ward.</summary>
+    public DateTime? LastTalkingTherapyAt { get; set; }
+
     /// <summary>After an overdose: the liaison team have seen them on the ward, so they can go home.</summary>
     public bool LiaisonReviewed { get; set; }
 

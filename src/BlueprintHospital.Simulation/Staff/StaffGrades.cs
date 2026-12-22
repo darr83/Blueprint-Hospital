@@ -68,6 +68,12 @@ public static class StaffGrades
         new Grade(StaffRole.PlaySpecialist, "Band 5 senior play specialist", 0.75, 0.95, 6, 25, 32_000, 0.8),
         new Grade(StaffRole.PalsOfficer, "Band 4 PALS officer", 0.50, 0.80, 1, 15, 27_000, 1.5),
         new Grade(StaffRole.PalsOfficer, "Band 6 PALS manager", 0.75, 0.95, 6, 25, 38_000, 0.6),
+        new Grade(StaffRole.OccupationalTherapist, "Band 5 occupational therapist", 0.45, 0.65, 0, 4, 31_000, 2),
+        new Grade(StaffRole.OccupationalTherapist, "Band 6 occupational therapist", 0.62, 0.80, 3, 10, 39_000, 1.5),
+        new Grade(StaffRole.OccupationalTherapist, "Band 7 lead occupational therapist", 0.78, 0.95, 7, 25, 48_000, 0.6),
+        new Grade(StaffRole.Psychologist, "Assistant psychologist (Band 5)", 0.40, 0.60, 0, 3, 31_000, 1.5),
+        new Grade(StaffRole.Psychologist, "Clinical psychologist (Band 7)", 0.62, 0.85, 3, 12, 48_000, 1.5),
+        new Grade(StaffRole.Psychologist, "Consultant clinical psychologist (Band 8c)", 0.82, 0.97, 10, 25, 72_000, 0.5),
     };
 
     public static IEnumerable<Grade> For(StaffRole role) => All.Where(g => g.Role == role);
@@ -137,6 +143,10 @@ public static class StaffGrades
         (StaffRole.PalsOfficer, true) => "PALS officers",
         (StaffRole.SupportWorker, false) => "support worker",
         (StaffRole.SupportWorker, true) => "support workers",
+        (StaffRole.OccupationalTherapist, false) => "occupational therapist",
+        (StaffRole.OccupationalTherapist, true) => "occupational therapists",
+        (StaffRole.Psychologist, false) => "psychologist",
+        (StaffRole.Psychologist, true) => "psychologists",
         _ => "healthcare assistants",
     };
 }

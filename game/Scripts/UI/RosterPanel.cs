@@ -158,6 +158,8 @@ public partial class RosterPanel : PanelContainer
                     StaffRole.ChildrensNurse => new Color("#C9573F"),
                     StaffRole.Paediatrician => new Color("#4C5BC0"),
                     StaffRole.PlaySpecialist => new Color("#43A047"),
+                    StaffRole.OccupationalTherapist => new Color("#1F6B45"),
+                    StaffRole.Psychologist => new Color("#B8860B"),
                     StaffRole.MentalHealthNurse => new Color("#00838F"),
                     StaffRole.SupportWorker => new Color("#7E6BC4"),
                     StaffRole.Psychiatrist => new Color("#37596B"),

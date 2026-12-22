@@ -157,6 +157,8 @@ public static class Decorations
         CareSpaceKind.Section136Suite => new(new[] { Wall.PastelPrint, Wall.Clock }, NoFloors),
         CareSpaceKind.MentalHealthLounge => new(new[] { Wall.PastelPrint, Wall.Noticeboard, Wall.Clock }, new[] { Floor.Plant, Floor.Bookshelf, Floor.FloorLamp }),
         CareSpaceKind.MentalHealthGarden => new(Array.Empty<Wall>(), NoFloors),
+        CareSpaceKind.MentalHealthActivityRoom => new(new[] { Wall.Noticeboard, Wall.PastelPrint, Wall.Clock }, new[] { Floor.Plant, Floor.Bookshelf }),
+        CareSpaceKind.MentalHealthQuietRoom => new(new[] { Wall.PastelPrint }, new[] { Floor.Plant, Floor.FloorLamp }),
         CareSpaceKind.Ward when space.DepartmentId == HospitalSimulation.MentalHealthDepartmentId => new(new[] { Wall.WardBoard, Wall.PastelPrint, Wall.VisitingTimes, Wall.Clock }, new[] { Floor.Plant }),
         CareSpaceKind.PhysioGym => new(new[] { Wall.Mirror, Wall.Mirror }, new[] { Floor.GymBall, Floor.Dumbbells, Floor.GymBall }),
         CareSpaceKind.Pharmacy => new(new[] { Wall.PharmacySign, Wall.StaffOnly, Wall.Clock }, NoFloors, new[] { ("pharmacy_counter", new[] { OnTop.PillTray, OnTop.Computer }) }),

@@ -65,7 +65,6 @@ public sealed partial class HospitalSimulation
 
     // Wellbeing change per hour.
     private const double WellbeingDriftPerHour = 0.005;
-    private const double DayRoomWellbeingPerHour = 0.015;
     private const double UnwatchedWellbeingPerHour = -0.03;
     private const double MissedCheckWellbeingPerHour = -0.02;
     private const double UnsettledMomentChancePerHour = 0.02;
@@ -88,7 +87,8 @@ public sealed partial class HospitalSimulation
     public IEnumerable<CareSpace> MentalHealthWards => Wards.Where(IsMentalHealthWard);
 
     /// <summary>The ward lounges and garden courtyards.</summary>
-    public IEnumerable<CareSpace> DayRooms => _spaces.Values.Where(s => s.Kind is CareSpaceKind.MentalHealthLounge or CareSpaceKind.MentalHealthGarden).OrderBy(s => s.Id, StringComparer.Ordinal);
+    public IEnumerable<CareSpace> DayRooms => _spaces.Values.Where(s => s.Kind is CareSpaceKind.MentalHealthLounge or CareSpaceKind.MentalHealthGarden
+        or CareSpaceKind.MentalHealthActivityRoom or CareSpaceKind.MentalHealthQuietRoom).OrderBy(s => s.Id, StringComparer.Ordinal);
 
     /// <summary>Patients in the lounge or garden (or on their way) right now.</summary>
     public IReadOnlyCollection<DayRoomVisit> DayRoomVisits => _dayRoomVisits.Values;
@@ -201,6 +201,7 @@ public sealed partial class HospitalSimulation
             UpdateWellbeing(patient, hours);
             ScheduleObservationCheck(patient);
             ScheduleMentalHealthReview(patient);
+            ScheduleTalkingTherapy(patient);
         }
 
         SendDayRoomStraysBack();
@@ -222,9 +223,9 @@ public sealed partial class HospitalSimulation
     {
         var before = patient.WellbeingBand!.Value;
         var change = WellbeingDriftPerHour;
-        if (DayRoomOf(patient) is not null)
+        if (DayRoomOf(patient) is { } dayRoom)
         {
-            change += DayRoomWellbeingPerHour;
+            change += DayRoomBoostPerHour(dayRoom, patient);
         }
 
         if (NeedsCloseObservation(patient) && CarerAtBedside(patient) is null)
@@ -381,11 +382,14 @@ public sealed partial class HospitalSimulation
     {
         _lastDayRoomAt[patient.Id] = Now;
         var floor = Site.FloorOf(patient.Tile);
-        var rooms = DayRooms.Where(r => Site.FloorOf(r.Rect) == floor && r.Seats.Count > 0).ToList();
+        var rooms = DayRooms.Where(r => Site.FloorOf(r.Rect) == floor && r.Seats.Count > 0 && DayRoomWelcomes(r, patient)).ToList();
         if (rooms.Count == 0)
         {
             return;
         }
+
+        // Someone unsettled heads for the quiet room; anyone may join a group in the activity room while it runs.
+        rooms = PreferredDayRooms(rooms, patient);
 
         // The garden is for dry days; the lounge any time.
         if (Weather is { Sky: Sky.Rain or Sky.HeavyRain or Sky.Thunderstorm or Sky.Snow })
@@ -410,9 +414,16 @@ public sealed partial class HospitalSimulation
         var p = visit.Patient;
         var called = _tasks.Values.Any(t => t.PatientId == p.Id && t.Kind is not (TaskKind.ObservationCheck or TaskKind.StayWithPatient));
         var heading = p.Destination is { } to && to != visit.Seat;
-        if (!IsOnMentalHealthWard(p) || !p.IsAlive || p.InArrest || p.PendingMove is not null || heading || FindSpace(visit.RoomId) is null)
+        if (!IsOnMentalHealthWard(p) || !p.IsAlive || p.InArrest || p.PendingMove is not null || heading || FindSpace(visit.RoomId) is not { } visited)
         {
             _dayRoomVisits.Remove(p);
+            return;
+        }
+
+        if (visited.Kind == CareSpaceKind.MentalHealthActivityRoom && !IsActivityRoomOpen(visited))
+        {
+            // The group has finished, or the occupational therapist has gone home.
+            EndDayRoomVisit(visit);
             return;
         }
 
@@ -434,7 +445,9 @@ public sealed partial class HospitalSimulation
             visit.Arrived = true;
             visit.Until = Now + TimeSpan.FromMinutes(MentalHealthRandom.Range(30, 90));
             var room = FindSpace(visit.RoomId)!;
-            var what = room.Kind == CareSpaceKind.MentalHealthGarden
+            var what = room.Kind == CareSpaceKind.MentalHealthActivityRoom ? ActivityGroupName(room)
+                : room.Kind == CareSpaceKind.MentalHealthQuietRoom ? "sat somewhere calm in the quiet room"
+                : room.Kind == CareSpaceKind.MentalHealthGarden
                 ? MentalHealthRandom.Chance(0.5) ? "sat in the garden for some fresh air" : "pottered about the planters in the garden"
                 : MentalHealthRandom.Range(0, 2) switch
                 {
