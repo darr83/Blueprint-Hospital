@@ -18,6 +18,13 @@ public sealed partial class HospitalSimulation
     /// <summary>How long a patient waits in A&amp;E for a bed before being sent to another hospital.</summary>
     public static readonly TimeSpan MaxWaitForBed = TimeSpan.FromHours(6);
 
+    /// <summary>
+    /// Ward stays are this share of the real length of stay in the medical data, so beds turn over within
+    /// a game day or two. At real stays (three days or more for most medical patients) a level 5 hospital
+    /// taking 25 admissions a day would need 75 beds before its first discharge, and A&amp;E would block.
+    /// </summary>
+    public const double WardStayScale = 0.45;
+
     /// <summary>Patients each ward nurse looks after.</summary>
     public const int PatientsPerWardNurse = 6;
 
@@ -301,7 +308,8 @@ public sealed partial class HospitalSimulation
         var stay = patient.SameDay && diagnosed.AmbulatoryHours is { } sameDay ? sameDay
             : patient.ForObservation && diagnosed.ObserveHours is { } observe ? observe
             : diagnosed.LengthOfStayHours;
-        var hours = Random.Range(stay[0], stay[1]);
+        var scale = stay == diagnosed.LengthOfStayHours ? WardStayScale : 1.0;
+        var hours = Random.Range(stay[0], stay[1]) * scale;
         return Now.AddHours((moved ? hours * 0.6 : hours) + patient.ExtraStayHours);
     }
 

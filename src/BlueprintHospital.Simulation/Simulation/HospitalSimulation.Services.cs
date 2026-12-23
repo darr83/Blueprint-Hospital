@@ -210,9 +210,16 @@ public sealed partial class HospitalSimulation
         AddTask(TaskKind.Surgery, RoleForRoom(operation.Room), patient, operation.Minutes, operation.Name, diagnosed.Id);
     }
 
-    private void CompleteSurgery(StaffMember surgeon, Patient patient)
+    private void CompleteSurgery(StaffMember surgeon, Patient patient, string? bookedConditionId = null)
     {
         var planned = Database.Conditions[patient.WorkingDiagnosis!.ConditionId];
+        if (planned.Operation is null && !planned.IsMaternity && bookedConditionId is not null
+            && Database.Conditions.TryGetValue(bookedConditionId, out var booked) && booked.Operation is not null)
+        {
+            // The diagnosis was revised (on the ward) after the operation was booked: finish the operation that was done.
+            planned = booked;
+        }
+
         if (planned.IsMaternity)
         {
             if (planned.Operation?.Room == CareSpaceKind.Theatre)

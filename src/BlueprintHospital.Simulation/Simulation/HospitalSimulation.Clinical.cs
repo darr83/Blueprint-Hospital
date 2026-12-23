@@ -109,7 +109,7 @@ public sealed partial class HospitalSimulation
                 CompleteImaging(member, patient, task.Detail!);
                 break;
             case TaskKind.Surgery:
-                CompleteSurgery(member, patient);
+                CompleteSurgery(member, patient, task.Detail);
                 break;
             case TaskKind.DispenseMedicines:
                 CompleteDispensing(member, patient);

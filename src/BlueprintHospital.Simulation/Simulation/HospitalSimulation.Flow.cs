@@ -485,6 +485,13 @@ public sealed partial class HospitalSimulation
 
             if (Now - patient.LastObservationsAt >= interval)
             {
+                if (patient.Stage == PatientStage.InAmbulanceQueue && AmbulanceFor(patient) is { State: AmbulanceState.AtBay } && patient.BusyWithTaskId is null)
+                {
+                    // Still on the ambulance trolley: the crew keep doing the observations until they hand over.
+                    TakeObservations(patient);
+                    continue;
+                }
+
                 AddTask(TaskKind.Observations, StaffRole.Nurse, patient, 5, "Observations");
             }
         }
@@ -564,6 +571,7 @@ public sealed partial class HospitalSimulation
 
         var redWaiting = waiting.Any(p => p.Triage == TriageCategory.Red && p.Stage != PatientStage.InTreatmentSpace);
         var amberWaiting = waiting.Any(p => p.Triage == TriageCategory.Amber && p.Stage != PatientStage.InTreatmentSpace);
+        var greenWaiting = waiting.Any(p => p.Triage == TriageCategory.Green && p.Stage != PatientStage.InTreatmentSpace);
 
         foreach (var patient in waiting)
         {
@@ -596,6 +604,15 @@ public sealed partial class HospitalSimulation
                 {
                     break;
                 }
+            }
+
+            if (target is null && current is null && category == TriageCategory.Amber && !greenWaiting
+                && (patient.LatestObservations?.News2.Total ?? 0) < 5)
+            {
+                // Majors is full: a stable Amber patient is started in a free minors cubicle rather than left in the
+                // waiting room, and moves up to majors when one comes free.
+                target = UsableSpaces.Where(s => s.Kind == CareSpaceKind.Minors && IsVacant(s) && IsChildrensEmergencyRoom(s) == IsChildPatient(patient))
+                    .OrderBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault();
             }
 
             if (target is null)
