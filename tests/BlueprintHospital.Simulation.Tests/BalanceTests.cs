@@ -88,4 +88,42 @@ public class BalanceTests(ITestOutputHelper output)
         var porters = h.Sim.RecommendedStaffing().Where(n => n.Role == StaffRole.Porter && n.Shift == StaffShift.Day).Sum(n => n.Recommended);
         Assert.Equal(1 + (int)Math.Ceiling(movesTo / 4.0), porters);
     }
+
+    [Fact]
+    public void One_search_gives_the_same_walking_distances_as_a_path_per_walker()
+    {
+        var h = new SimulationHarness(seed: 33);
+        h.Sim.AddFloor();
+        var nav = h.Sim.Nav;
+        var goal = h.Sim.Spaces.First(s => s.Kind == CareSpaceKind.Resus).PatientSpot;
+        var field = nav.StepsTo(goal);
+        var random = new Random(4);
+        var checkedTiles = 0;
+        for (var i = 0; i < 4000 && checkedTiles < 150; i++)
+        {
+            var from = new GridCoord(random.Next(nav.Width), random.Next(nav.Length));
+            if (!nav.IsWalkable(from))
+            {
+                continue;
+            }
+
+            checkedTiles++;
+            Assert.Equal(nav.FindPath(from, goal).Count, field.From(from));
+        }
+
+        Assert.True(checkedTiles > 50);
+    }
+
+    [Fact]
+    public void Staff_arrive_for_their_shift_over_the_first_two_minutes()
+    {
+        var h = new SimulationHarness(seed: 34, start: new DateTime(2027, 1, 4, 19, 59, 0));
+        h.StaffToRecommended();
+        var night = h.Sim.Staff.Where(s => s.Shift == StaffShift.Night).ToList();
+        h.RunFor(TimeSpan.FromSeconds(61));
+        var early = night.Count(s => s.IsOnDuty);
+        h.RunFor(TimeSpan.FromMinutes(2));
+        Assert.InRange(early, 1, night.Count - 1);
+        Assert.All(night, s => Assert.True(s.IsOnDuty, s.Name));
+    }
 }

@@ -190,6 +190,12 @@ public sealed partial class HospitalSimulation
                     return true;
                 }
 
+                if (Now < CurrentShiftStart + ShiftChangeSpread(member))
+                {
+                    // The team arrive over the first couple of minutes rather than all on the stroke of the hour.
+                    return true;
+                }
+
                 if (AbsenceOf(member, CurrentShiftStart) is var absence and not StaffAbsence.None)
                 {
                     // Off sick or on leave: stays at home this shift.
@@ -226,7 +232,7 @@ public sealed partial class HospitalSimulation
             ApplyMove(member, member.PendingRoomId);
         }
 
-        if (free && !theirShift)
+        if (free && !theirShift && Now >= CurrentShiftStart + ShiftChangeSpread(member))
         {
             GoHome(member);
             return true;
@@ -234,6 +240,12 @@ public sealed partial class HospitalSimulation
 
         return false;
     }
+
+    /// <summary>
+    /// How long after the change of shift this person comes in (or leaves), up to two game minutes. Spreading
+    /// the change stops 300 people all setting off at once, which froze the game for most of a second.
+    /// </summary>
+    private static TimeSpan ShiftChangeSpread(StaffMember member) => TimeSpan.FromSeconds((member.Id * 37) % 120);
 
     private void StartShift(StaffMember member)
     {

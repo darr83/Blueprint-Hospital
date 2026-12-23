@@ -45,7 +45,8 @@ public class ShiftTests
     public void At_eight_in_the_evening_the_day_team_goes_home_and_the_night_team_comes_in()
     {
         var h = new SimulationHarness(seed: 3, arrivals: true, start: new DateTime(2027, 1, 4, 18, 0, 0));
-        h.RunFor(TimeSpan.FromHours(2) + TimeSpan.FromMinutes(1));
+        // The night team arrive over the first two minutes of the shift.
+        h.RunFor(TimeSpan.FromHours(2) + TimeSpan.FromMinutes(3));
 
         var night = h.Sim.Staff.Where(s => s.Shift == StaffShift.Night).ToList();
         Assert.All(night, s => Assert.True(s.IsOnDuty));
@@ -68,10 +69,10 @@ public class ShiftTests
     public void Everyone_gets_a_meal_break_and_two_tea_breaks_away_from_the_start_and_end_of_the_shift()
     {
         var h = new SimulationHarness(seed: 5, start: new DateTime(2027, 1, 4, 7, 59, 0));
-        h.RunFor(TimeSpan.FromMinutes(2));
+        h.RunFor(TimeSpan.FromMinutes(4));
         var shiftStart = new DateTime(2027, 1, 4, 8, 0, 0);
 
-        foreach (var member in h.Sim.OnDutyStaff)
+        foreach (var member in h.Sim.OnDutyStaff.Where(s => s.Shift == StaffShift.Day))
         {
             Assert.Equal(3, member.Breaks.Count);
             Assert.Equal(1, member.Breaks.Count(b => b.Minutes == HospitalSimulation.MealBreakMinutes));

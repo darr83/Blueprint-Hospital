@@ -345,16 +345,16 @@ public sealed partial class HospitalSimulation
 
     private static bool IsNurseLike(StaffMember s) => s.Role is StaffRole.Nurse or StaffRole.HealthcareAssistant or StaffRole.Midwife or StaffRole.OutreachNurse or StaffRole.ChildrensNurse;
 
-    /// <summary>Walking distance in tiles (a long way when there is no route).</summary>
-    private int DistanceTo(StaffMember s, GridCoord to)
+    /// <summary>Walking distance in tiles (a long way when there is no route), from one search out from the spot.</summary>
+    private static int DistanceTo(StaffMember s, GridCoord to, NavDistances field)
     {
         if (s.Tile == to)
         {
             return 0;
         }
 
-        var path = Nav.FindPath(s.Tile, to);
-        return path.Count > 0 ? path.Count : 100_000;
+        var steps = field.From(s.Tile);
+        return steps > 0 ? steps : 100_000;
     }
 
     /// <summary>Calls whoever is missing from the team: the first call, then again as people become free.</summary>
@@ -363,7 +363,8 @@ public sealed partial class HospitalSimulation
         var target = patient.Tile;
         var pool = _staff.Where(s => CanRespond(s, patient)).ToList();
         var distance = new Dictionary<StaffMember, int>();
-        int D(StaffMember s) => distance.TryGetValue(s, out var d) ? d : distance[s] = DistanceTo(s, target);
+        NavDistances? field = null;
+        int D(StaffMember s) => distance.TryGetValue(s, out var d) ? d : distance[s] = DistanceTo(s, target, field ??= Nav.StepsTo(target));
 
         bool Has(CrashRole role) => arrest.Team.Any(r => r.Role == role);
 
@@ -408,8 +409,9 @@ public sealed partial class HospitalSimulation
 
         if (!Has(CrashRole.Trolley) && arrest.TrolleyId is null && NearestFreeTrolley(target) is { } trolley)
         {
-            var fetcher = pool.Where(s => IsNurseLike(s) && DistanceTo(s, trolley.Tile) < 100_000)
-                .OrderBy(s => DistanceTo(s, trolley.Tile)).ThenBy(s => s.Id).FirstOrDefault();
+            var toTrolley = Nav.StepsTo(trolley.Tile);
+            var fetcher = pool.Where(s => IsNurseLike(s) && DistanceTo(s, trolley.Tile, toTrolley) < 100_000)
+                .OrderBy(s => DistanceTo(s, trolley.Tile, toTrolley)).ThenBy(s => s.Id).FirstOrDefault();
             if (fetcher is not null)
             {
                 arrest.TrolleyId = trolley.Id;
