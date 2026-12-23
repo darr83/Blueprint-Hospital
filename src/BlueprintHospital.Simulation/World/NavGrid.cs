@@ -234,6 +234,72 @@ public sealed class NavGrid
     }
 
     /// <summary>
+    /// How many tiles long the cheapest walk to <paramref name="goal"/> is from every tile, counted the way
+    /// <see cref="FindPath"/> counts its path (start and goal included): one search instead of one per walker.
+    /// Tiles that can't reach the goal are 0.
+    /// </summary>
+    public NavDistances StepsTo(GridCoord goal)
+    {
+        var steps = new int[_cost.Length];
+        if (!IsWalkable(goal))
+        {
+            return new NavDistances(this, steps);
+        }
+
+        var cost = new int[_cost.Length];
+        Array.Fill(cost, int.MaxValue);
+        var goalIndex = Index(goal);
+        cost[goalIndex] = 0;
+        steps[goalIndex] = 1;
+        var open = new PriorityQueue<int, int>();
+        open.Enqueue(goalIndex, 0);
+        while (open.TryDequeue(out var current, out var reached))
+        {
+            if (reached > cost[current])
+            {
+                continue;
+            }
+
+            // Walking forwards from a neighbour onto this tile costs this tile's cost.
+            var c = Coord(current);
+            var enter = _cost[current];
+            foreach (var (dx, dy) in Directions)
+            {
+                var n = new GridCoord(c.X + dx, c.Y + dy);
+                if (InBounds(n) && !_blockedEdges.Contains(EdgeKey(n, c)))
+                {
+                    Relax(Index(n), reached + enter, steps[current] + 1, IsWalkable(n));
+                }
+            }
+
+            if (_links.TryGetValue(current, out var links))
+            {
+                foreach (var link in links.Where(l => IsWalkable(l.To)))
+                {
+                    Relax(Index(link.To), reached + link.Cost, steps[current] + 1, true);
+                }
+            }
+        }
+
+        return new NavDistances(this, steps);
+
+        void Relax(int index, int total, int count, bool expand)
+        {
+            if (total < cost[index])
+            {
+                cost[index] = total;
+                steps[index] = count;
+                if (expand)
+                {
+                    open.Enqueue(index, total);
+                }
+            }
+        }
+    }
+
+    internal int IndexOf(GridCoord c) => InBounds(c) ? Index(c) : -1;
+
+    /// <summary>
     /// A walking route: the shortest tile path, then straightened wherever a person could walk directly
     /// between two points on it, so people cut across open floor at any angle instead of stepping in a
     /// staircase. Lift rides and stair climbs are kept exactly where they were.
@@ -393,4 +459,20 @@ public sealed class NavGrid
     private GridCoord Coord(int index) => new(index % Width, index / Width);
 
     private long EdgeKey(GridCoord from, GridCoord to) => ((long)Index(from) * Width * Length) + Index(to);
+}
+
+/// <summary>Walking distances (in path tiles) to one spot from everywhere, from <see cref="NavGrid.StepsTo"/>.</summary>
+public sealed class NavDistances
+{
+    private readonly NavGrid _grid;
+    private readonly int[] _steps;
+
+    internal NavDistances(NavGrid grid, int[] steps)
+    {
+        _grid = grid;
+        _steps = steps;
+    }
+
+    /// <summary>The length of the path from <paramref name="from"/> (as <see cref="NavGrid.FindPath"/> counts it), or 0 if there is no way.</summary>
+    public int From(GridCoord from) => _grid.IndexOf(from) is var i and >= 0 ? _steps[i] : 0;
 }

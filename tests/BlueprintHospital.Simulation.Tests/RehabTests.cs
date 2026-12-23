@@ -99,7 +99,7 @@ public class RehabTests
     public void Physiotherapy_gets_stroke_patients_home_sooner()
     {
         var h = Wing(5, new[] { ("stroke_unit", 16, 10), ("physio_gym", 12, 10) }, "neurology", "trauma_orthopaedics");
-        var physio = h.Sim.Staff.Single(s => s.Role == StaffRole.Physiotherapist && s.IsOnDuty);
+        var physios = h.Sim.Staff.Where(s => s.Role == StaffRole.Physiotherapist).Select(s => s.Name).ToList();
         var patient = h.Sim.SpawnPatient(ArrivalMethod.Ambulance, "ischaemic_stroke");
         h.RunUntil(() => patient.Stage is PatientStage.OnWard or PatientStage.Gone or PatientStage.AwaitingTransfer, TimeSpan.FromHours(12), "stroke patient to reach a ward");
         if (patient.Stage != PatientStage.OnWard || patient.WorkingDiagnosis?.ConditionId != "ischaemic_stroke")
@@ -111,7 +111,8 @@ public class RehabTests
         h.RunUntil(() => patient.PhysioSessions > 0 || patient.Stage != PatientStage.OnWard, TimeSpan.FromDays(3), "a physiotherapy session");
         Assert.Equal(1, patient.PhysioSessions);
         Assert.True(patient.DischargeDueAt < before - TimeSpan.FromHours(9), h.Journey(patient));
-        Assert.Contains($"Physiotherapy with {physio.Name}", h.Journey(patient));
+        // Whichever physio is on shift that morning may take the session.
+        Assert.Contains(physios, name => h.Journey(patient).Contains($"Physiotherapy with {name}"));
     }
 
     [Theory]

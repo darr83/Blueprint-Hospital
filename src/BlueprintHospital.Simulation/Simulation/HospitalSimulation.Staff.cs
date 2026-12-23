@@ -45,6 +45,7 @@ public sealed partial class HospitalSimulation
 
         task.Priority = PriorityOf(task, patient);
         _tasks[task.Id] = task;
+        _tasksAdded[role] = TasksAddedFor(role) + 1;
         return task;
     }
 
@@ -192,6 +193,20 @@ public sealed partial class HospitalSimulation
             : $"Night shift has started: {coming} staff are coming in and the day team are handing over.");
     }
 
+    /// <summary>
+    /// How long an idle member of staff waits before looking through the job list again when nothing new has
+    /// been added. With 300 staff and hundreds of jobs, looking every game second was most of the game's work.
+    /// </summary>
+    private static readonly TimeSpan IdleJobLookEvery = TimeSpan.FromSeconds(5);
+
+    private readonly Dictionary<int, DateTime> _nextJobLook = new();
+    private readonly Dictionary<int, long> _tasksAddedAtLook = new();
+
+    /// <summary>Jobs added so far for each kind of staff, so idle staff know when there is something new for them.</summary>
+    private readonly Dictionary<StaffRole, long> _tasksAdded = new();
+
+    private long TasksAddedFor(StaffRole role) => _tasksAdded.GetValueOrDefault(role);
+
     private void UpdateStaff(double dt)
     {
         HandleShiftChange();
@@ -295,7 +310,22 @@ public sealed partial class HospitalSimulation
             else
             {
                 member.CurrentTaskId = null;
+                if (member.BedsidePatientId is null && _nextJobLook.TryGetValue(member.Id, out var look) && Now < look && TasksAddedFor(member.Role) == _tasksAddedAtLook.GetValueOrDefault(member.Id))
+                {
+                    // Nothing for them a moment ago and no new job since: look again in a few seconds.
+                    continue;
+                }
+
                 ChooseTask(member);
+                if (member.CurrentTaskId is null && member.Activity == StaffActivity.Idle)
+                {
+                    _nextJobLook[member.Id] = Now + IdleJobLookEvery;
+                    _tasksAddedAtLook[member.Id] = TasksAddedFor(member.Role);
+                }
+                else
+                {
+                    _nextJobLook.Remove(member.Id);
+                }
             }
         }
     }
@@ -305,9 +335,9 @@ public sealed partial class HospitalSimulation
         // Someone sitting with a red-monitor patient only works on that patient, and takes no breaks.
         var bedside = member.BedsidePatientId is { } bedsideId ? FindPatient(bedsideId) : null;
         var candidates = _tasks.Values
-            .Where(t => t.AssignedStaffId is null && CanStart(t) && (bedside is not null
-                ? IsBedsideWork(t, member, bedside)
-                : (t.Role == member.Role || NurseCanCover(t, member) || AssistantCanCover(t, member) || NurseCanSit(t, member) || AnaesthetistCanCover(t, member) || MidwifeCanCover(t, member) || ChildrensNurseCanCover(t, member) || PaediatricianCanCover(t, member) || PsychiatristCanCover(t, member) || MentalHealthNurseCanCover(t, member) || SupportWorkerCanCover(t, member) || MentalHealthActDoctorCanCover(t, member)) && IsForMember(t, member)))
+            .Where(t => t.AssignedStaffId is null && (bedside is not null
+                ? IsBedsideWork(t, member, bedside) && CanStart(t)
+                : (t.Role == member.Role || NurseCanCover(t, member) || AssistantCanCover(t, member) || NurseCanSit(t, member) || AnaesthetistCanCover(t, member) || MidwifeCanCover(t, member) || ChildrensNurseCanCover(t, member) || PaediatricianCanCover(t, member) || PsychiatristCanCover(t, member) || MentalHealthNurseCanCover(t, member) || SupportWorkerCanCover(t, member) || MentalHealthActDoctorCanCover(t, member)) && CanStart(t) && IsForMember(t, member)))
             .OrderByDescending(t => t.Priority)
             .ThenBy(t => t.Id);
 
